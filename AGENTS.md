@@ -21,7 +21,7 @@ This file defines repository boundaries, invariants, and verification commands f
 
 ## Required Verification Before Completing Changes
 
-Run these commands from the repository root after editing files:
+Run `mise run check` (or `mise run check-all` to include online link checks) from the repository root—or run the individual commands directly:
 
 ```bash
 python3 scripts/validate_repo.py

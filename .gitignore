@@ -2,6 +2,9 @@
 .can-i-ship/
 can-i-ship-report.md
 
+# mise local runtime state
+.mise/locks/
+
 # Python
 __pycache__/
 *.py[cod]

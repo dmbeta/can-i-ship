@@ -65,13 +65,13 @@ Clone the repository and install the pinned development toolchain:
 ```bash
 # Option A: Using mise (recommended; also configures git hooks)
 mise install
-mise run validate
-mise run test
-mise run lint
+mise run check        # full offline pre-PR suite (validate, typecheck, lint, test, smoke)
+mise run check-all    # also runs online external link checks (lychee)
 
 # Option B: Using Python 3.11+ and uv directly
 python3 scripts/validate_repo.py
 uv run --frozen pytest -v
+uv run --frozen pyrefly check
 ```
 
 ### Repository Structure

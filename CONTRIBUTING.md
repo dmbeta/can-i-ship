@@ -55,7 +55,7 @@ uvx ruff format --check scripts skills/can-i-ship/scripts tests
 uvx rumdl check .
 ```
 
-If you use `mise`, you can run `mise run validate && mise run test && mise run lint`.
+If you use `mise`, run `mise run check` (full offline pre-PR suite) or `mise run check-all` (adds online link checks via `lychee`).
 
 ## AI-Assisted Contributions
 
