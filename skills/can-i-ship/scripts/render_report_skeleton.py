@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Aggregate Phase 2 category findings into .can-i-ship/report-card.{json,md}.
 
-Zero third-party dependencies (Python 3.10+ standard library only).
+Zero third-party dependencies (Python 3.11+ standard library only).
 Features:
   - Deterministic 8-char fingerprints & hierarchical IDs (<CAT>.<GROUP>.<LETTER>)
   - Re-run ID retention, prior defer/wontfix/context carry-over, and Delta Summary
@@ -531,8 +531,7 @@ def build_report(
 
     return {
         "schemaVersion": SCHEMA_VERSION,
-        "generatedAt": generated_at
-        or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generatedAt": generated_at or dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "auditedCommitSha": git_state.get("headSha"),
         "worktreeDirty": bool(git_state.get("worktreeDirty", False)),
         "previousAudit": prev_block,

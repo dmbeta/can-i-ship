@@ -8,7 +8,7 @@ Before submitting a PR, keep these principles in mind:
 
 1. **General router, not an encyclopedia:** Point to official deterministic CLIs, living standards, or vetted external skills rather than duplicating large rule lists inline.
 2. **Zero lock-in:** Avoid vendor-specific frontmatter, proprietary agent tool names, or single-cloud assumptions.
-3. **Zero runtime dependencies in skill scripts:** Any Python code under `skills/can-i-ship/scripts/` must rely exclusively on the Python 3.10+ standard library.
+3. **Zero runtime dependencies in skill scripts:** Any Python code under `skills/can-i-ship/scripts/` must rely exclusively on the Python 3.11+ standard library.
 4. **Honesty & safety:** Never silently treat missing tools or plan-gated forge endpoints as `PASS`; always emit `SKIPPED` or `PLAN-GATED`. Secret scanners must disable live verification by default and redact matched values.
 
 ## Adding a New Pack

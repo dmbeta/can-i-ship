@@ -2,7 +2,7 @@
 name: can-i-ship
 description: Evaluate whether a software repository is ready for release. Runs a read-only discovery pass, adaptive user intake, domain-scoped category audits (security, dependencies, governance, code quality, testing, docs, infra, accessibility, release), and synthesizes a Release-Readiness Report Card with deterministic finding IDs, commit-SHA anchoring, and incremental delta re-audits. Use whenever a user asks if a project is ready to ship, release, open-source, or deploy, or asks for a release-readiness audit.
 license: Apache-2.0
-compatibility: Agent-agnostic (Agent Skills spec). Strictly read-only during auditing. Helper scripts use Python 3.10+ stdlib only (zero third-party dependencies); manual fallback works if Python is unavailable.
+compatibility: Agent-agnostic (Agent Skills spec). Strictly read-only during auditing. Helper scripts use Python 3.11+ stdlib only (zero third-party dependencies); manual fallback works if Python is unavailable.
 metadata:
   version: "0.1.0"
   repository: "can-i-ship"

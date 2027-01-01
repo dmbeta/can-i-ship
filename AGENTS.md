@@ -7,7 +7,7 @@ This file defines repository boundaries, invariants, and verification commands f
 - **`skills/can-i-ship/`** is the shipped, self-contained Agent Skill bundle conforming to the [Agent Skills Open Specification](https://agentskills.io/specification).
   - `SKILL.md` must keep valid YAML frontmatter (`name: can-i-ship` matching its folder name, `description` ≤ 1,024 chars) and stay concise (**< 500 lines**, target **< 300 lines**).
   - Keep reference chains **one hop deep from `SKILL.md`**. Every category, language, forge, and stack pack must be linked directly from `SKILL.md`'s routing tables.
-  - Scripts inside `skills/can-i-ship/scripts/` MUST use **Python 3.10+ standard library only** (zero third-party runtime dependencies) and MUST remain strictly **read-only** against target repositories (except writing `.can-i-ship/` report artifacts when explicitly invoked).
+  - Scripts inside `skills/can-i-ship/scripts/` MUST use **Python 3.11+ standard library only** (zero third-party runtime dependencies) and MUST remain strictly **read-only** against target repositories (except writing `.can-i-ship/` report artifacts when explicitly invoked).
 - **`docs/templates/`**, **`schemas/`**, **`scripts/`**, **`tests/`**, and **`.github/`** are repository maintenance files and are not bundled into the runtime skill payload.
 
 ## Supply-Chain & Security Invariants

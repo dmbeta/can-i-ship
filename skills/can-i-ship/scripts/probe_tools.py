@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only Phase 0 discovery and local CLI scanner probe for can-i-ship.
 
-Zero third-party dependencies (Python 3.10+ standard library only).
+Zero third-party dependencies (Python 3.11+ standard library only).
 Never modifies the target repository.
 """
 
@@ -509,9 +509,9 @@ def detect_prior_audit(repo: Path, git_state: dict[str, Any]) -> dict[str, Any] 
     if isinstance(audited_at, str) and audited_at:
         try:
             parsed = dt.datetime.fromisoformat(audited_at.replace("Z", "+00:00"))
-            now = dt.datetime.now(dt.timezone.utc)
+            now = dt.datetime.now(dt.UTC)
             if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=dt.timezone.utc)
+                parsed = parsed.replace(tzinfo=dt.UTC)
             days_elapsed = max(0, (now - parsed).days)
         except ValueError:
             days_elapsed = None

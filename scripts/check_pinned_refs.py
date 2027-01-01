@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check pinned external-references.json commit SHAs against upstream Git HEADs.
 
-Zero third-party dependencies (Python 3.10+ standard library only).
+Zero third-party dependencies (Python 3.11+ standard library only).
 Intentionally updates ONLY `pinnedSha` and `pinnedAt` (leaving `lastReviewed`
 unchanged) so human reviewers must audit upstream diffs before merging draft PRs.
 """
@@ -93,7 +93,7 @@ def check_manifest(
     today: str | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
     """Check all entries in manifest and return (updated_manifest, updates, lookup_errors)."""
-    today_str = today or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+    today_str = today or dt.datetime.now(dt.UTC).strftime("%Y-%m-%d")
     updated = json.loads(json.dumps(manifest))
     updates: list[dict[str, Any]] = []
     lookup_errors: list[str] = []
