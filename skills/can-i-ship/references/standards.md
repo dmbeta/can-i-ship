@@ -8,6 +8,7 @@
 - **OWASP ASVS 5.0:** <https://asvs.owasp.org/> — Concrete verification requirements across 17 chapters (Level 1 standard, Level 2 sensitive/production).
 - **OWASP API Security Top 10:** <https://owasp.org/API-Security/> — Conditional on REST/GraphQL/gRPC APIs and backend services.
 - **OWASP Top 10 for LLM Applications:** <https://genai.owasp.org/llm-top-10/> — Conditional on AI/LLM-powered apps and agentic workflows.
+- **OWASP Automated Threats to Web Applications (OAT):** <https://owasp.org/www-project-automated-threats-to-web-applications/> — Conditional on public-facing web apps, APIs, and signup/checkout/messaging flows (credential stuffing, scraping, carding, spam, resource/toll abuse).
 
 ## Supply Chain, Governance & Licensing
 
@@ -18,6 +19,7 @@
 - **Google deps.dev (Open Source Insights):** <https://deps.dev/> — Cross-ecosystem package metadata, dependency graphs, advisories, and OpenSSF Scorecard health/maintenance signals.
 - **Ecosyste.ms:** <https://ecosyste.ms/> — Open-source metadata index tracking registry deprecation flags and upstream archived repository status across package ecosystems.
 - **REUSE 3.x:** <https://reuse.software/spec/> — Standardized copyright and license metadata.
+- **RFC 9116 (`security.txt`):** <https://www.rfc-editor.org/rfc/rfc9116> — Standardized `/.well-known/security.txt` security disclosure file for deployed web services and APIs.
 - **Contributor Covenant:** <https://www.contributor-covenant.org/> — Community code of conduct standard.
 - **VisiData AI Contribution Levels (0–10):** <https://www.visidata.org/blog/2026/ai/> — Structured disclosure levels for AI-assisted codebases.
 - **AI Disclosure Badges:** <https://github.com/dcondrey/ai-disclosure-badges/blob/main/docs/ai-assisted.md> — Badges and policy conventions for AI disclosure.
@@ -34,6 +36,7 @@
 - **Conventional Commits:** <https://www.conventionalcommits.org/> — Structured commit messages for automated releases.
 - **Diátaxis:** <https://diataxis.fr/> — Documentation architecture (tutorials, how-to guides, reference, explanation).
 - **Google SRE Production Readiness Review (PRR):** <https://sre.google/sre-book/evolving-sre-engagement-model/> — Operational readiness baseline for deployed services.
+- **The Twelve-Factor App:** <https://12factor.net/> — Vendor-neutral operational methodology for portable services (runtime config, port binding, statelessness, disposability, and stdout logging).
 - **Repology:** <https://repology.org/> — Cross-ecosystem package version tracker (`api/v1/project/<slug>`) for checking CLI/desktop distribution parity across OS package managers (Homebrew, Winget, Nixpkgs, Arch, Debian, Fedora, Flatpak, etc.). Requires a descriptive `User-Agent` with repo/contact URL and ≤ 1 request/sec.
 - **CIS Benchmarks:** <https://www.cisecurity.org/cis-benchmarks> — Infrastructure, container, and cloud hardening baselines.
 - **Agent Skills Open Specification:** <https://agentskills.io/specification> — Standard for portable `SKILL.md` agent skills.

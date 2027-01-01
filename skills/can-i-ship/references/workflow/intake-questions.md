@@ -2,6 +2,8 @@
 
 Ask **only** what Phase 0 (`scripts/probe_tools.py`) could not reliably infer from the repository. Keep intake concise (ideally one bundled set of questions) and pre-fill inferred guesses for quick confirmation.
 
+> **Empty / planning-docs-only guardrail:** If Phase 0 reports `signals.repoShape.isEmptyOrDocsOnly == true`, pause before launching full category audits. Explain that `can-i-ship` is a pre-release gate for shippable codebases (not a Day-0 stack/ideation advisor) and ask whether the user wants a lightweight `DOCS`/`GOV`/`SEC` pass on the existing files instead.
+
 ## Question Decision Matrix
 
 | Profile Field | Skip or Pre-Fill When | Ask When |
@@ -11,7 +13,8 @@ Ask **only** what Phase 0 (`scripts/probe_tools.py`) could not reliably infer fr
 | **Release Maturity Tier** | Prior report exists (offer previous tier as default) | Always confirm on first run — choose from the 6 tiers below |
 | **Audit Mode (Incremental vs. Full)** | No prior report found (default to `full`) | Prior local report or `Readiness Report Card` issue comment was found (`<lastSha>` != `HEAD` or >0 days elapsed) |
 | **Output Persistence Target** | User explicitly specified output mode in their prompt | Confirm default local gitignored `.can-i-ship/` vs. opt-in Forge Issue (`Readiness Report Card`) vs. both vs. inline only |
-| **Distribution / Hosting & Separate Infra Repo** | Clear release workflows and IaC present in-repo | App/service has no IaC (may live in a separate infra repo), or distribution channels / external staging / beta tracks are unclear |
+| **Distribution, Deployment Model & Separate Infra Repo** | Clear release workflows, deployment topology, and IaC present in-repo | App/service has no IaC (may live in a separate infra repo), or deployment model (`self-hosted`, `cloud-hosted`, `local-first`, `serverless`, `package-only`) / distribution channels / external staging / beta tracks are unclear |
+| **Public Multi-User Exposure** *(Conditional — `web-app`/`api-service` only)* | Skip for libraries, CLIs, desktop/TUI tools, agent skills, or when `signals.appCapabilities` clearly answers it | Deployed web app or API has ambiguous public exposure — ask briefly whether it accepts public signups, user uploads/UGC, or unauthenticated requests hitting paid APIs/email/SMS |
 | **AI Usage Disclosure** | Existing AI disclosure section/badge in README or `CONTRIBUTING.md` | Not documented (note whether git trailers like `Co-authored-by:` / `Assisted-by:` / `Generated-by:` were detected) |
 | **Execution Preferences** | User already set preferences | Clarify: (1) allow network lookups (link checks, forge APIs, issue lookup)? (2) missing local CLIs: skip-and-report (default) vs. pause to install? (3) live secret verification stays **OFF** unless explicitly requested |
 

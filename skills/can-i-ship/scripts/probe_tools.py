@@ -94,6 +94,22 @@ class InfraSignals(TypedDict):
     hasDevContainer: bool
 
 
+class RepoShapeSignals(TypedDict):
+    totalFiles: int
+    hasCodeOrManifests: bool
+    isEmptyOrDocsOnly: bool
+
+
+class AppCapabilitySignals(TypedDict):
+    hasPaidAiSdk: bool
+    hasPaymentSdk: bool
+    hasEmailOrSmsSdk: bool
+    hasFileUploadOrMediaLib: bool
+    hasAuthOrPublicSignupLib: bool
+    hasUntrustedCodeExecLib: bool
+    hasSecurityTxt: bool
+
+
 class MatchedPacks(TypedDict):
     categories: list[str]
     languages: list[str]
@@ -120,6 +136,7 @@ class ProjectProfile(TypedDict):
     gitState: GitState
     priorAudit: PriorAudit | None
     projectTypes: list[str]
+    deploymentModel: str | None
     visibility: str | None
     maturityTier: str | None
     auditMode: str
@@ -214,11 +231,22 @@ TOOLS_BY_CATEGORY: dict[Category, tuple[str, ...]] = {
         "tsc",
     ),
     Category.TEST: ("pytest", "nox", "tox", "hatch", "uv", "go", "cargo", "vitest", "node", "bun"),
-    Category.DOCS: ("lychee", "rumdl", "typos", "cspell", "mkdocs", "sphinx-build", "mdbook"),
+    Category.DOCS: (
+        "lychee",
+        "rumdl",
+        "typos",
+        "cspell",
+        "mkdocs",
+        "sphinx-build",
+        "mdbook",
+        "spectral",
+        "redocly",
+    ),
     Category.INFRA: (
         "trivy",
         "checkov",
         "hadolint",
+        "dockle",
         "tofu",
         "terraform",
         "docker",
@@ -248,6 +276,237 @@ ALWAYS_CATEGORIES: tuple[Category, ...] = (
 
 
 SCP_USERPASS_RE = re.compile(r"^([^:@/\s]+):([^@/\s]+)@(.+)$")
+
+MAX_MANIFEST_READ_BYTES = 262_144
+
+_DOC_ONLY_EXTENSIONS = frozenset({".md", ".markdown", ".mdx", ".rst", ".adoc", ".txt"})
+_META_ONLY_BASENAMES = frozenset(
+    {
+        ".gitignore",
+        ".gitattributes",
+        ".editorconfig",
+        ".gitmodules",
+        ".mailmap",
+        ".dockerignore",
+        "license",
+        "copying",
+        "codeowners",
+        "authors",
+        "notice",
+        "patents",
+    }
+)
+_ADR_DIR_PREFIXES = (
+    "docs/adr/",
+    "docs/adrs/",
+    "adr/",
+    "doc/adr/",
+    "doc/architecture/decisions/",
+)
+
+_JS_API_DEPS = frozenset(
+    {"express", "fastify", "hono", "koa", "@nestjs/core", "elysia", "@trpc/server"}
+)
+_MANIFEST_API_RE = re.compile(
+    r"(?<![a-z0-9_@/-])(?:"
+    r"fastapi|flask|django|starlette|litestar|aiohttp|tornado|sanic|uvicorn|gunicorn|"
+    r"github\.com/gin-gonic/gin|github\.com/labstack/echo|github\.com/gofiber/fiber|"
+    r"github\.com/go-chi/chi|github\.com/gorilla/mux|"
+    r"axum|actix-web|rocket|warp|poem"
+    r")(?![a-z0-9_-])"
+)
+
+_JS_PAID_AI_DEPS = frozenset(
+    {
+        "openai",
+        "@anthropic-ai/sdk",
+        "@google/genai",
+        "@google/generative-ai",
+        "langchain",
+        "@langchain/core",
+        "llamaindex",
+        "cohere-ai",
+        "@mistralai/mistralai",
+        "ai",
+    }
+)
+_MANIFEST_PAID_AI_RE = re.compile(
+    r"(?<![a-z0-9_@/-])(?:"
+    r"openai|anthropic|google-genai|google-generativeai|langchain|llama-index|"
+    r"litellm|cohere|mistralai|async-openai|go-openai"
+    r")(?![a-z0-9_-])"
+)
+
+_JS_PAYMENT_DEPS = frozenset(
+    {
+        "stripe",
+        "@stripe/stripe-js",
+        "@paddle/paddle-node-sdk",
+        "braintree",
+        "@lemonsqueezy/lemonsqueezy.js",
+        "@adyen/api-library",
+        "square",
+    }
+)
+_MANIFEST_PAYMENT_RE = re.compile(
+    r"(?<![a-z0-9_@/-])(?:"
+    r"stripe|stripe-go|async-stripe|braintree|adyen|paddle-python-sdk"
+    r")(?![a-z0-9_-])"
+)
+
+_JS_EMAIL_SMS_DEPS = frozenset(
+    {
+        "twilio",
+        "resend",
+        "@sendgrid/mail",
+        "postmark",
+        "nodemailer",
+        "@aws-sdk/client-ses",
+        "mailgun.js",
+    }
+)
+_MANIFEST_EMAIL_SMS_RE = re.compile(
+    r"(?<![a-z0-9_@/-])(?:"
+    r"twilio|resend|sendgrid|postmarker|django-anymail|mailgun|lettre|gomail"
+    r")(?![a-z0-9_-])"
+)
+
+_JS_UPLOAD_MEDIA_DEPS = frozenset({"multer", "formidable", "busboy", "uploadthing", "sharp"})
+_MANIFEST_UPLOAD_MEDIA_RE = re.compile(
+    r"(?<![a-z0-9_@/-])(?:"
+    r"python-multipart|pillow|imageio|pyvips"
+    r")(?![a-z0-9_-])"
+)
+
+_JS_AUTH_DEPS = frozenset(
+    {
+        "next-auth",
+        "@auth/core",
+        "@clerk/nextjs",
+        "@clerk/clerk-sdk-node",
+        "@clerk/express",
+        "@supabase/auth-helpers-nextjs",
+        "@supabase/ssr",
+        "passport",
+        "lucia",
+        "better-auth",
+    }
+)
+_MANIFEST_AUTH_RE = re.compile(
+    r"(?<![a-z0-9_@/-])(?:"
+    r"django-allauth|authlib|fastapi-users|flask-login|axum-login"
+    r")(?![a-z0-9_-])"
+)
+
+_JS_UNTRUSTED_EXEC_DEPS = frozenset(
+    {"isolated-vm", "vm2", "e2b", "@e2b/code-interpreter", "dockerode", "pyodide"}
+)
+_MANIFEST_UNTRUSTED_EXEC_RE = re.compile(
+    r"(?<![a-z0-9_@/-])(?:"
+    r"e2b|e2b-code-interpreter|wasmtime|wasmer|restrictedpython"
+    r")(?![a-z0-9_-])"
+)
+
+_SECURITY_TXT_RE = re.compile(r"(?:^|/)\.well-known/security\.txt$", re.IGNORECASE)
+
+
+def _read_bounded_text(path: Path) -> str:
+    """Read a small text manifest safely without choking on huge files."""
+    if not path.is_file():
+        return ""
+    try:
+        with path.open("r", encoding="utf-8", errors="ignore") as handle:
+            return handle.read(MAX_MANIFEST_READ_BYTES)
+    except OSError:
+        return ""
+
+
+def _read_root_manifests(repo: Path, files: list[str]) -> tuple[dict[str, Any], set[str], str]:
+    """Read root package.json and non-JS dependency manifests once for passive heuristics."""
+    pkg_data: dict[str, Any] = {}
+    pkg_path = repo / "package.json"
+    if pkg_path.is_file():
+        try:
+            loaded = json.loads(_read_bounded_text(pkg_path))
+            if isinstance(loaded, dict):
+                pkg_data = loaded
+        except json.JSONDecodeError:
+            pkg_data = {}
+
+    raw_deps = pkg_data.get("dependencies")
+    raw_dev_deps = pkg_data.get("devDependencies")
+    js_deps: set[str] = set()
+    if isinstance(raw_deps, dict):
+        js_deps.update(str(k).lower() for k in raw_deps)
+    if isinstance(raw_dev_deps, dict):
+        js_deps.update(str(k).lower() for k in raw_dev_deps)
+
+    manifest_chunks: list[str] = []
+    root_files = {f for f in files if "/" not in f}
+    for name in ("pyproject.toml", "go.mod", "Cargo.toml"):
+        if name in root_files:
+            manifest_chunks.append(_read_bounded_text(repo / name))
+    for name in sorted(root_files):
+        if name.startswith("requirements") and name.endswith(".txt"):
+            manifest_chunks.append(_read_bounded_text(repo / name))
+
+    return pkg_data, js_deps, "\n".join(manifest_chunks).lower()
+
+
+def _has_openapi_spec(files: list[str]) -> bool:
+    return any(
+        Path(f).name.lower().startswith(("openapi.", "swagger."))
+        and f.endswith((".yml", ".yaml", ".json"))
+        for f in files
+    )
+
+
+def detect_repo_shape(files: list[str]) -> RepoShapeSignals:
+    """Detect whether a repository is empty or contains only docs/governance files."""
+    has_code_or_manifests = False
+    for rel in files:
+        lower_rel = rel.lower()
+        name_lower = Path(rel).name.lower()
+        suffix_lower = Path(rel).suffix.lower()
+
+        if lower_rel.startswith((".github/issue_template/", ".github/pull_request_template")):
+            continue
+        if suffix_lower in _DOC_ONLY_EXTENSIONS:
+            if name_lower == "skill.md":
+                has_code_or_manifests = True
+                break
+            continue
+        if name_lower in _META_ONLY_BASENAMES or name_lower.startswith(("license", "copying")):
+            continue
+        has_code_or_manifests = True
+        break
+
+    return {
+        "totalFiles": len(files),
+        "hasCodeOrManifests": has_code_or_manifests,
+        "isEmptyOrDocsOnly": not has_code_or_manifests,
+    }
+
+
+def detect_app_capabilities(
+    files: list[str], js_deps: set[str], non_js_manifest_text: str
+) -> AppCapabilitySignals:
+    """Passive, manifest-level detection of high-blast-radius runtime capabilities."""
+    return {
+        "hasPaidAiSdk": bool(js_deps & _JS_PAID_AI_DEPS)
+        or bool(_MANIFEST_PAID_AI_RE.search(non_js_manifest_text)),
+        "hasPaymentSdk": bool(js_deps & _JS_PAYMENT_DEPS)
+        or bool(_MANIFEST_PAYMENT_RE.search(non_js_manifest_text)),
+        "hasEmailOrSmsSdk": bool(js_deps & _JS_EMAIL_SMS_DEPS)
+        or bool(_MANIFEST_EMAIL_SMS_RE.search(non_js_manifest_text)),
+        "hasFileUploadOrMediaLib": bool(js_deps & _JS_UPLOAD_MEDIA_DEPS)
+        or bool(_MANIFEST_UPLOAD_MEDIA_RE.search(non_js_manifest_text)),
+        "hasAuthOrPublicSignupLib": bool(js_deps & _JS_AUTH_DEPS)
+        or bool(_MANIFEST_AUTH_RE.search(non_js_manifest_text)),
+        "hasUntrustedCodeExecLib": bool(js_deps & _JS_UNTRUSTED_EXEC_DEPS)
+        or bool(_MANIFEST_UNTRUSTED_EXEC_RE.search(non_js_manifest_text)),
+        "hasSecurityTxt": any(_SECURITY_TXT_RE.search(f) for f in files),
+    }
 
 
 def sanitize_remote_url(url: str) -> str:
@@ -468,32 +727,26 @@ def detect_stacks(files: list[str]) -> tuple[list[str], InfraSignals]:
     return stacks, infra_signals
 
 
-def detect_ui_and_types(repo: Path, files: list[str], langs: list[str]) -> UiAndTypes:
+def detect_ui_and_types(
+    repo: Path,
+    files: list[str],
+    langs: list[str],
+    pkg_data: dict[str, Any] | None = None,
+    js_deps: set[str] | None = None,
+    non_js_manifest_text: str | None = None,
+) -> UiAndTypes:
     """Infer UI surfaces and likely project types from repository files."""
     del langs  # reserved for future language-specific heuristics
     ui_surfaces: list[str] = []
     project_types: list[str] = []
     file_set = set(files)
 
+    if pkg_data is None or js_deps is None or non_js_manifest_text is None:
+        pkg_data, js_deps, non_js_manifest_text = _read_root_manifests(repo, files)
+
     has_web_files = any(
         f.endswith((".tsx", ".jsx", ".vue", ".svelte", ".html", ".css", ".scss")) for f in files
     )
-    pkg_data: dict[str, Any] = {}
-    pkg_path = repo / "package.json"
-    if pkg_path.is_file():
-        try:
-            loaded = json.loads(pkg_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                pkg_data = loaded
-        except (OSError, json.JSONDecodeError):
-            pkg_data = {}
-
-    raw_deps = pkg_data.get("dependencies")
-    raw_dev_deps = pkg_data.get("devDependencies")
-    deps: dict[str, Any] = {
-        **(raw_deps if isinstance(raw_deps, dict) else {}),
-        **(raw_dev_deps if isinstance(raw_dev_deps, dict) else {}),
-    }
     web_deps = {
         "react",
         "react-dom",
@@ -508,16 +761,22 @@ def detect_ui_and_types(repo: Path, files: list[str], langs: list[str]) -> UiAnd
     mobile_deps = {"react-native", "expo", "@capacitor/core"}
     desktop_deps = {"electron", "@tauri-apps/api", "@tauri-apps/cli"}
 
-    if has_web_files or any(d in deps for d in web_deps):
+    if has_web_files or bool(js_deps & web_deps):
         ui_surfaces.append("web")
         project_types.append("web-app")
-    if any(d in deps for d in mobile_deps) or any(
+    if (
+        bool(js_deps & _JS_API_DEPS)
+        or bool(_MANIFEST_API_RE.search(non_js_manifest_text))
+        or _has_openapi_spec(files)
+    ):
+        project_types.append("api-service")
+    if bool(js_deps & mobile_deps) or any(
         f.endswith((".xcodeproj/project.pbxproj", "AndroidManifest.xml", "pubspec.yaml"))
         for f in files
     ):
         ui_surfaces.append("mobile")
         project_types.append("mobile-app")
-    if any(d in deps for d in desktop_deps) or "src-tauri/tauri.conf.json" in file_set:
+    if bool(js_deps & desktop_deps) or "src-tauri/tauri.conf.json" in file_set:
         ui_surfaces.append("desktop")
         project_types.append("desktop-app")
 
@@ -528,10 +787,7 @@ def detect_ui_and_types(repo: Path, files: list[str], langs: list[str]) -> UiAnd
     # CLI / library heuristics
     pyproject_path = repo / "pyproject.toml"
     if pyproject_path.is_file():
-        try:
-            py_text = pyproject_path.read_text(encoding="utf-8")
-        except OSError:
-            py_text = ""
+        py_text = _read_bounded_text(pyproject_path)
         if "[project.scripts]" in py_text or "[tool.poetry.scripts]" in py_text:
             project_types.append("cli")
         if "[build-system]" in py_text and "library" not in project_types:
@@ -542,6 +798,7 @@ def detect_ui_and_types(repo: Path, files: list[str], langs: list[str]) -> UiAnd
     if (
         any(k in pkg_data for k in ("exports", "main", "module", "types"))
         and "web-app" not in project_types
+        and "api-service" not in project_types
     ):
         project_types.append("library")
 
@@ -655,10 +912,14 @@ def detect_signals(repo: Path, files: list[str], is_git: bool) -> dict[str, Any]
                 or f == "docs/conf.py"
                 for f in files
             ),
-            "hasOpenApiSpec": any(
-                Path(f).name.lower().startswith(("openapi.", "swagger."))
-                and f.endswith((".yml", ".yaml", ".json"))
-                for f in files
+            "hasOpenApiSpec": _has_openapi_spec(files),
+            "hasAdrs": any(f.lower().startswith(_ADR_DIR_PREFIXES) for f in files),
+            "adrPaths": sorted(
+                {
+                    prefix.rstrip("/")
+                    for prefix in _ADR_DIR_PREFIXES
+                    if any(f.lower().startswith(prefix) for f in files)
+                }
             ),
             "hasPrDrivenChangelogConfig": any(
                 f in file_set
@@ -838,7 +1099,10 @@ def compute_triggered_categories(
     if has_ui:
         triggered.append(Category.A11Y.value)
 
-    if any(t in project_types for t in ("library", "cli", "desktop-app", "mobile-app")):
+    if (
+        any(t in project_types for t in ("library", "cli", "desktop-app", "mobile-app"))
+        or infra_signals["hasDocker"]
+    ):
         triggered.append(Category.REL.value)
 
     return triggered
@@ -852,9 +1116,19 @@ def discover_repo(repo_path: Path, include_versions: bool = False) -> ProjectPro
     forge = detect_forge(git_state["remotes"], files)
     languages = detect_languages(files)
     stacks, infra_signals = detect_stacks(files)
-    ui_types = detect_ui_and_types(repo, files, languages)
+    pkg_data, js_deps, non_js_manifest_text = _read_root_manifests(repo, files)
+    ui_types = detect_ui_and_types(
+        repo,
+        files,
+        languages,
+        pkg_data=pkg_data,
+        js_deps=js_deps,
+        non_js_manifest_text=non_js_manifest_text,
+    )
     signals = detect_signals(repo, files, git_state["isGitRepo"])
     signals["infra"] = infra_signals
+    signals["repoShape"] = detect_repo_shape(files)
+    signals["appCapabilities"] = detect_app_capabilities(files, js_deps, non_js_manifest_text)
     prior_audit = detect_prior_audit(repo, git_state)
     report_ignored = check_report_dir_gitignored(repo, git_state["isGitRepo"])
     triggered = compute_triggered_categories(
@@ -868,6 +1142,7 @@ def discover_repo(repo_path: Path, include_versions: bool = False) -> ProjectPro
         "gitState": git_state,
         "priorAudit": prior_audit,
         "projectTypes": ui_types.project_types,
+        "deploymentModel": None,
         "visibility": None,
         "maturityTier": prior_audit["maturityTier"] if prior_audit else None,
         "auditMode": (AuditMode.INCREMENTAL if prior_audit else AuditMode.FULL).value,

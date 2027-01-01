@@ -238,3 +238,166 @@ def test_discover_devcontainer_and_task_runner_signals(tmp_path: Path) -> None:
     assert profile["signals"]["infra"]["hasDevContainer"] is True
     assert profile["signals"]["hooksAndCi"]["hasTaskRunner"] is True
     assert profile["signals"]["hooksAndCi"]["hasEditorConfig"] is False
+
+
+def test_discover_un_dockerized_api_services_trigger_infra(tmp_path: Path) -> None:
+    # Python FastAPI service with no Dockerfile should still detect api-service & trigger INFRA
+    py_api = tmp_path / "py-api"
+    py_api.mkdir()
+    (py_api / "pyproject.toml").write_text(
+        '[project]\nname = "api"\ndependencies = ["fastapi>=0.115", "uvicorn"]\n',
+        encoding="utf-8",
+    )
+    py_profile = probe_tools.discover_repo(py_api)
+    assert "api-service" in py_profile["projectTypes"]
+    assert "INFRA" in py_profile["triggeredCategories"]
+    assert py_profile["stacks"] == []
+    assert py_profile["deploymentModel"] is None
+
+    # Express JS API with "main" entrypoint should detect api-service (not library)
+    js_api = tmp_path / "js-api"
+    js_api.mkdir()
+    (js_api / "package.json").write_text(
+        json.dumps({"name": "svc", "main": "dist/server.js", "dependencies": {"express": "^5.0"}}),
+        encoding="utf-8",
+    )
+    js_profile = probe_tools.discover_repo(js_api)
+    assert "api-service" in js_profile["projectTypes"]
+    assert "library" not in js_profile["projectTypes"]
+    assert "INFRA" in js_profile["triggeredCategories"]
+
+    # Go Gin service
+    go_api = tmp_path / "go-api"
+    go_api.mkdir()
+    (go_api / "go.mod").write_text(
+        "module example.com/api\nrequire github.com/gin-gonic/gin v1.10.0\n",
+        encoding="utf-8",
+    )
+    assert "api-service" in probe_tools.discover_repo(go_api)["projectTypes"]
+
+    # Rust Axum service
+    rs_api = tmp_path / "rs-api"
+    rs_api.mkdir()
+    (rs_api / "Cargo.toml").write_text(
+        '[package]\nname = "api"\n[dependencies]\naxum = "0.7"\n',
+        encoding="utf-8",
+    )
+    assert "api-service" in probe_tools.discover_repo(rs_api)["projectTypes"]
+
+    # OpenAPI-only service
+    spec_api = tmp_path / "spec-api"
+    spec_api.mkdir()
+    (spec_api / "openapi.yaml").write_text("openapi: 3.1.0\n", encoding="utf-8")
+    spec_profile = probe_tools.discover_repo(spec_api)
+    assert "api-service" in spec_profile["projectTypes"]
+    assert spec_profile["signals"]["docsAndRelease"]["hasOpenApiSpec"] is True
+
+
+def test_docker_repo_triggers_rel_and_probes_new_tools(tmp_path: Path) -> None:
+    repo = tmp_path / "docker-svc"
+    repo.mkdir()
+    (repo / "Dockerfile").write_text("FROM alpine:3.20\n", encoding="utf-8")
+    profile = probe_tools.discover_repo(repo)
+    assert "docker" in profile["stacks"]
+    assert "INFRA" in profile["triggeredCategories"]
+    assert "REL" in profile["triggeredCategories"]
+    assert "dockle" in profile["toolAvailability"]["INFRA"]
+    assert "spectral" in profile["toolAvailability"]["DOCS"]
+    assert "redocly" in profile["toolAvailability"]["DOCS"]
+
+
+def test_repo_shape_empty_docs_only_vs_unsupported_language(tmp_path: Path) -> None:
+    empty_repo = tmp_path / "empty"
+    empty_repo.mkdir()
+    empty_shape = probe_tools.discover_repo(empty_repo)["signals"]["repoShape"]
+    assert empty_shape == {"totalFiles": 0, "hasCodeOrManifests": False, "isEmptyOrDocsOnly": True}
+
+    docs_only = tmp_path / "docs-only"
+    (docs_only / ".github" / "ISSUE_TEMPLATE").mkdir(parents=True)
+    (docs_only / "README.md").write_text("# Idea\n", encoding="utf-8")
+    (docs_only / "LICENSE").write_text("Apache-2.0\n", encoding="utf-8")
+    (docs_only / ".gitignore").write_text(".can-i-ship/\n", encoding="utf-8")
+    (docs_only / ".github" / "ISSUE_TEMPLATE" / "bug.md").write_text("bug\n", encoding="utf-8")
+    docs_shape = probe_tools.discover_repo(docs_only)["signals"]["repoShape"]
+    assert docs_shape["isEmptyOrDocsOnly"] is True
+    assert docs_shape["hasCodeOrManifests"] is False
+
+    # Unsupported language (Java) must NOT be misclassified as empty/docs-only
+    java_repo = tmp_path / "java-repo"
+    (java_repo / "src").mkdir(parents=True)
+    (java_repo / "README.md").write_text("# Java App\n", encoding="utf-8")
+    (java_repo / "src" / "Main.java").write_text("class Main {}\n", encoding="utf-8")
+    java_profile = probe_tools.discover_repo(java_repo)
+    assert java_profile["languages"] == []
+    assert java_profile["signals"]["repoShape"]["isEmptyOrDocsOnly"] is False
+    assert java_profile["signals"]["repoShape"]["hasCodeOrManifests"] is True
+
+    # Agent skill (SKILL.md only) counts as code/manifest
+    skill_repo = tmp_path / "skill-only"
+    skill_repo.mkdir()
+    (skill_repo / "SKILL.md").write_text("---\nname: demo\n---\n", encoding="utf-8")
+    assert (
+        probe_tools.discover_repo(skill_repo)["signals"]["repoShape"]["isEmptyOrDocsOnly"] is False
+    )
+
+
+def test_adr_and_app_capabilities_detection(tmp_path: Path) -> None:
+    app_repo = tmp_path / "saas-app"
+    (app_repo / "docs" / "adr").mkdir(parents=True)
+    (app_repo / "docs" / "adr" / "0001-use-sqlite.md").write_text("# ADR 1\n", encoding="utf-8")
+    (app_repo / "public" / ".well-known").mkdir(parents=True)
+    (app_repo / "public" / ".well-known" / "security.txt").write_text(
+        "Contact: mailto:sec@example.com\n", encoding="utf-8"
+    )
+    (app_repo / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "saas-app",
+                "dependencies": {
+                    "next": "15.0.0",
+                    "openai": "^4.0.0",
+                    "stripe": "^16.0.0",
+                    "resend": "^4.0.0",
+                    "multer": "^1.4.5",
+                    "next-auth": "^5.0.0",
+                    "e2b": "^1.0.0",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    profile = probe_tools.discover_repo(app_repo)
+    assert profile["signals"]["docsAndRelease"]["hasAdrs"] is True
+    assert profile["signals"]["docsAndRelease"]["adrPaths"] == ["docs/adr"]
+    assert profile["signals"]["appCapabilities"] == {
+        "hasPaidAiSdk": True,
+        "hasPaymentSdk": True,
+        "hasEmailOrSmsSdk": True,
+        "hasFileUploadOrMediaLib": True,
+        "hasAuthOrPublicSignupLib": True,
+        "hasUntrustedCodeExecLib": True,
+        "hasSecurityTxt": True,
+    }
+
+    # Python requirements.txt capability detection
+    py_repo = tmp_path / "py-saas"
+    py_repo.mkdir()
+    (py_repo / "requirements.txt").write_text(
+        "anthropic==0.40.0\nstripe==11.0.0\ntwilio==9.0.0\npython-multipart==0.0.12\n"
+        "fastapi-users==13.0.0\nwasmtime==25.0.0\n",
+        encoding="utf-8",
+    )
+    py_caps = probe_tools.discover_repo(py_repo)["signals"]["appCapabilities"]
+    assert py_caps["hasPaidAiSdk"] is True
+    assert py_caps["hasPaymentSdk"] is True
+    assert py_caps["hasEmailOrSmsSdk"] is True
+    assert py_caps["hasFileUploadOrMediaLib"] is True
+    assert py_caps["hasAuthOrPublicSignupLib"] is True
+    assert py_caps["hasUntrustedCodeExecLib"] is True
+    assert py_caps["hasSecurityTxt"] is False
+
+    # Plain library/CLI fixture should report all capabilities False
+    lib_caps = probe_tools.discover_repo(REPO_ROOT / "tests" / "fixtures" / "python-lib")[
+        "signals"
+    ]["appCapabilities"]
+    assert all(val is False for val in lib_caps.values())

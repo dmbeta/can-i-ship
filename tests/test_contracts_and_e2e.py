@@ -79,6 +79,7 @@ def test_phase0_to_phase3_e2e_roundtrip_and_schema_contract(tmp_path: Path) -> N
     profile1: dict[str, Any] = dict(probe_tools.discover_repo(repo))
     profile1["visibility"] = "public-oss"
     profile1["maturityTier"] = "beta-preview"
+    profile1["deploymentModel"] = "self-hosted"
     profile_validator.validate(profile1)
     assert profile1["auditMode"] == "full"
     assert profile1["priorAudit"] is None

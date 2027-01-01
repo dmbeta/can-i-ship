@@ -13,7 +13,7 @@
 ## Fixed Finding Groups
 
 - **`TEST.1` — Automated Test Suite & Objective Coverage:** Presence of tests, ability to run cleanly (read-only / without mutating repo files), and objective line/branch coverage reported by language-native coverage tools.
-- **`TEST.2` — Test Pyramid Balance:** Coverage across unit tests, contract/schema tests, dependency/integration tests, and end-to-end (E2E) workflows appropriate to the project type.
+- **`TEST.2` — Test Pyramid Balance & Error-Path Coverage:** Coverage across unit tests, contract/schema tests, dependency/integration tests, and end-to-end (E2E) workflows appropriate to the project type—verifying that tests exercise error states, edge cases, and invalid/boundary inputs rather than happy-path-only smoke checks.
 - **`TEST.3` — Library Min/Max & Runtime Matrix Testing:** For libraries (and multi-runtime tools), verify that declared minimum and maximum compatible dependency versions and supported language/runtime versions are actually tested in CI.
 - **`TEST.4` — Fuzzing, Property Testing & Sanitizers:** Fuzz targets (e.g., `cargo-fuzz`, Go native fuzzing, Atheris/Hypothesis, fast-check) and memory/race sanitizers (`-race`, ASan/UBSan) for parsers, crypto, unsafe code, or high-reliability services.
 

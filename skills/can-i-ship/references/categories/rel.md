@@ -8,12 +8,12 @@
 
 ## Trigger Conditions
 
-- Triggered for **libraries, CLIs, desktop apps, and mobile apps** (and multi-target repos shipping downloadable artifacts or packages).
-- Mark `N/A` for purely internal deployed services with no distributed packages/artifacts (unless containerized image publishing/signing is requested).
+- Triggered for **libraries, CLIs, desktop apps, mobile apps, and containerized / self-hosted services publishing OCI images** (and multi-target repos shipping downloadable artifacts or packages).
+- Mark `N/A` for purely internal deployed services with no distributed packages, binaries, or container images.
 
 ## Fixed Finding Groups
 
-- **`REL.1` — Distribution Channels & Target Platforms / Architectures:** Package registries and channels (PyPI, npm, crates.io, Homebrew, Winget, App Store, Google Play, Linux apt/rpm vs. Flatpak/Snap/AppImage); evaluate whether expanding target OSes/architectures (e.g., adding `linux/arm64` or `darwin/arm64`) is practical and worthwhile.
+- **`REL.1` — Distribution Channels & Target Platforms / Architectures:** Package registries and channels (PyPI, npm, crates.io, Homebrew, Winget, App Store, Google Play, Linux apt/rpm vs. Flatpak/Snap/AppImage, and OCI container registries such as GHCR/Docker Hub/Quay for self-hosted apps); evaluate whether expanding target OSes/architectures (e.g., multi-arch `linux/amd64` + `linux/arm64` containers/binaries or `darwin/arm64`) and static/dynamic ABI compatibility (`glibc` vs. `musl`) are practical and worthwhile.
 - **`REL.2` — Build Automation, Release Promotion & Versioning Hygiene:**
   - Semantic Versioning (SemVer 2.0.0) and automated version bumping (avoiding fragile manual edits across multiple files).
   - **Explicitly separate build/packaging automation from release promotion:**
@@ -57,7 +57,7 @@
 - **Do not penalize intentional manual promotion:** Check if a `workflow_dispatch` or environment-approval gate promotes CI-built artifacts; treat that as automated build + intentional manual promotion (`PASS`).
 - Recognize forge-native release notes (`.github/release.yml` / GitLab release notes) and PR-title changelogs (`release-drafter`, `git-cliff`) as valid changelog automation—do not insist exclusively on Conventional Commits.
 - **Repology slug verification:** Repology slugs are not always 1:1 with repo names (e.g., `lychee` is `lychee-link-checker`). Always verify the matched project's upstream homepage/repository URL before reporting outdated-channel findings.
-- Confirm whether a library/CLI has pure-platform portability before recommending cross-compiled targets (e.g., CGO or native OS APIs may make `linux/arm64` non-trivial).
+- Confirm whether a library/CLI has pure-platform portability before recommending cross-compiled targets (e.g., CGO, native OS APIs, or `glibc` vs. `musl` dynamic linking constraints may make `linux/arm64` or static Linux builds non-trivial).
 
 ## Manual Checks
 

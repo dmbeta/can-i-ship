@@ -47,6 +47,8 @@ Evaluate whether a target repository is ready to release using a strict 4-phase,
 
 4. Warn (without mutating `.gitignore`) if `.can-i-ship/` is not gitignored.
 
+5. **Empty / planning-docs-only guardrail:** If `signals.repoShape.isEmptyOrDocsOnly == true`, pause before launching category auditors—explain that `can-i-ship` audits shippable codebases (not pre-code ideation/stack selection) and confirm whether the user wants a lightweight docs/governance/secrets check on the existing files.
+
 ---
 
 ## Phase 1: Adaptive User Intake
@@ -58,7 +60,7 @@ Load [references/workflow/intake-questions.md](references/workflow/intake-questi
 - **Release maturity tier:** `poc-research`, `educational-template`, `alpha-hobby`, `beta-preview`, `oss-v1`, or `production`.
 - **Audit mode (if prior report found):** `incremental` (delta since `<lastSha>` + open findings + time-sensitive checks) or `full`.
 - **Output persistence target:** local gitignored `.can-i-ship/` (default), opt-in forge `Readiness Report Card` issue, both, or inline only.
-- **Distribution / separate infra repo**, **AI usage disclosure & PR policy**, and **execution preferences** (network lookups, missing CLI behavior, live secret verification opt-in).
+- **Distribution, deployment model & separate infra repo** (`self-hosted`, `cloud-hosted`, `local-first`, `serverless`, or `package-only`), **AI usage disclosure & PR policy**, and **execution preferences** (network lookups, missing CLI behavior, live secret verification opt-in).
 
 Lock the resulting Project Profile before dispatching Phase 2.
 
@@ -80,7 +82,7 @@ Load [references/workflow/subagent-protocol.md](references/workflow/subagent-pro
 | `DOCS` | [references/categories/docs.md](references/categories/docs.md) | Always |
 | `INFRA` | [references/categories/infra.md](references/categories/infra.md) | Deployed service, web app, API, or IaC detected |
 | `A11Y` | [references/categories/a11y.md](references/categories/a11y.md) | Any UI surface detected (web, desktop, mobile, TUI) |
-| `REL` | [references/categories/rel.md](references/categories/rel.md) | Library, CLI, desktop app, or mobile app |
+| `REL` | [references/categories/rel.md](references/categories/rel.md) | Library, CLI, desktop app, mobile app, or self-hosted OCI container distribution |
 
 ### Pluggable Reference Packs (Load Only Matched Packs)
 

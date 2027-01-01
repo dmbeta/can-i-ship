@@ -43,4 +43,5 @@
 - Committing multiple conflicting lockfiles (e.g., both `package-lock.json` and `pnpm-lock.yaml`).
 - Using `npm install` instead of `npm ci` / `--frozen-lockfile` in CI or Docker builds.
 - Missing `jsx-a11y` / Biome a11y lint rules in web frontend projects.
+- Exposing private credentials in public frontend build env vars (`VITE_*`, `NEXT_PUBLIC_*`, `NUXT_PUBLIC_*`, `REACT_APP_*`, `PUBLIC_*` paired with secret/private/service-role suffixes); verify against intentionally public publishable keys (e.g., `STRIPE_PUBLISHABLE_KEY`) to avoid false positives.
 - Shipping unbundled dev dependencies or missing TypeScript `.d.ts` declarations (`attw` / `publint`) in published libraries.

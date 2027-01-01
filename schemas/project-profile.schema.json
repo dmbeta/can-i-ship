@@ -71,6 +71,10 @@
         "enum": ["library", "cli", "web-app", "api-service", "desktop-app", "mobile-app", "tui", "agent-skill", "other"]
       }
     },
+    "deploymentModel": {
+      "type": ["string", "null"],
+      "enum": ["self-hosted", "cloud-hosted", "local-first", "serverless", "package-only", null]
+    },
     "visibility": {
       "type": ["string", "null"],
       "enum": ["public-oss", "private-team", "personal-internal", null]

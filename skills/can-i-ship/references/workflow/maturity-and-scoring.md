@@ -8,6 +8,7 @@ Release readiness depends on what the project is trying to be. Calibrate every f
 | --- | --- | --- | --- | --- | --- | --- |
 | **Leaked live/real secrets (`SEC.1`)** | `BLOCKER` | `BLOCKER` | `BLOCKER` | `BLOCKER` | `BLOCKER` | `BLOCKER` |
 | **Obvious OWASP vulns e.g. SQLi (`SEC.2-3`)** | `MEDIUM` (note) | `HIGH`/`BLOCKER` | `HIGH` | `BLOCKER` | `BLOCKER` | `BLOCKER` |
+| **Abuse/DoW caps, sandboxing & upload hardening (`SEC.5`, conditional)** | `INFO` | `HIGH` | `MEDIUM` | `HIGH` | `HIGH` | `BLOCKER` |
 | **Known Critical/High CVEs (`DEP.1`)** | `LOW`/`INFO` | `MEDIUM`/`HIGH` | `MEDIUM` | `HIGH` | `HIGH`/`BLOCKER` | `BLOCKER` |
 | **Automated dep update bot (`DEP.2`)** | `INFO` | `LOW` | `LOW` | `MEDIUM` | `MEDIUM`/`HIGH` | `HIGH` |
 | **License & manifest match (`GOV.1`, `DEP.3`)** | `HIGH` | `HIGH` | `HIGH` | `HIGH` | `BLOCKER` | `BLOCKER` |
@@ -19,6 +20,8 @@ Release readiness depends on what the project is trying to be. Calibrate every f
 | **Automated tests & coverage (`TEST.1-2`)** | `INFO` | `MEDIUM` | `MEDIUM` | `HIGH` | `HIGH` | `BLOCKER` |
 | **Library min/max matrix (`TEST.3`)** | `N/A` | `INFO` | `LOW` | `MEDIUM` | `HIGH` | `HIGH` |
 | **IaC & rollback / health endpoints (`INFRA.1-4`)** | `INFO` | `LOW` | `LOW` | `MEDIUM` | `HIGH` | `BLOCKER` |
+| **Self-hosted container packaging & multi-arch OCI (`INFRA.1`, `REL.1`, conditional)** | `INFO` | `LOW` | `INFO` | `LOW`/`MEDIUM` | `MEDIUM`/`HIGH` | `MEDIUM`/`HIGH` |
+| **Hosted cost limits, DDoS/SSH-VPN access, email DNS & `security.txt` (`INFRA.2/4`, `GOV.1`, conditional)** | `N/A` | `N/A` | `INFO` | `LOW`/`MEDIUM` | `LOW`/`MEDIUM` | `HIGH` |
 | **Staging / QA / preview env (`INFRA.5`)** | `N/A` | `N/A` | `INFO` | `LOW` | `LOW`/`MEDIUM` | `MEDIUM` |
 | **Accessibility basics (`A11Y.1-4`)** | `INFO` | `MEDIUM` | `MEDIUM` | `HIGH` | `HIGH` | `BLOCKER` |
 | **Automated build/packaging (`REL.2`)** | `N/A` | `INFO` | `LOW` | `MEDIUM` | `HIGH` | `BLOCKER` |
@@ -31,7 +34,7 @@ Release readiness depends on what the project is trying to be. Calibrate every f
 2. **Pre-production / staging / preview environments (`INFRA.5`):** **Never** a `BLOCKER`. Always emit as `NEEDS-DECISION` with hosting/DB cost tradeoffs. If parameterized IaC or multi-environment CI workflows already exist, highlight that adding staging looks low-effort.
 3. **Intentional manual release promotion (`REL.2`):** Never penalize automated builds paired with an intentional manual promotion gate (e.g., automated TestFlight beta push + manual iOS App Store submission). Only penalize manual, error-prone *build/packaging*.
 4. **`poc-research` vs. `educational-template`:** Both require an explicit README scope disclaimer (`DOCS.1`). `educational-template` additionally flags OWASP anti-patterns, broken dependency bounds, and poor A11Y because learners copy-paste templates into real projects—and checks for a "what to harden before production" section.
-5. **Anti-over-engineering (respect project scope):** Never penalize small, single-purpose utilities, weekend scripts, or `poc-research`/`alpha-hobby` repos for skipping multi-team ceremony (`CODEOWNERS`, `CODE_OF_CONDUCT.md`, `.editorconfig`, ADRs, `.devcontainer/`, or multi-stage CI). Mark disproportionate items `N/A` or omit them rather than generating noisy checkbox fatigue.
+5. **Anti-over-engineering & topology gating (respect project scope):** Never penalize small, single-purpose utilities, weekend scripts, or `poc-research`/`alpha-hobby` repos for skipping multi-team ceremony (`CODEOWNERS`, `CODE_OF_CONDUCT.md`, `.editorconfig`, ADRs, `.devcontainer/`, or multi-stage CI). Similarly, respect `deploymentModel` and exposure: skip statelessness checks for `local-first`/single-node apps, skip containerization checks for `package-only`/`serverless` targets, and skip public multi-user T&S/legal hooks for personal or internal tools. Mark disproportionate items `N/A` or omit them rather than generating noisy checkbox fatigue.
 
 ## Fair Grading & Verdict Rules
 
