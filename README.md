@@ -1,7 +1,9 @@
 # `can-i-ship`
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Agent Skills Spec](https://img.shields.io/badge/Agent%20Skills-agentskills.io-2ea44f)](https://agentskills.io/specification)
+[![AI Disclosure: ai-assisted](https://img.shields.io/badge/AI_Disclosure-ai--assisted-6B7280?style=flat-square&labelColor=20232a)](https://github.com/dcondrey/ai-disclosure-badges/blob/main/docs/ai-assisted.md)
+[![AI Assistance: Level 7](https://badgen.net/badge/AI%20Assistance/Level%207?color=pink)](https://www.visidata.org/blog/2026/ai/)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](LICENSE)
+[![Agent Skills Spec](https://img.shields.io/badge/Agent_Skills-agentskills.io-2ea44f?style=flat-square)](https://agentskills.io/specification)
 
 An open-source, agent-agnostic **Release-Readiness Router** built on the [Agent Skills Open Specification](https://agentskills.io/specification).
 
@@ -85,7 +87,7 @@ Contributions—especially new language, forge, and stack/IaC packs—are welcom
 
 ## AI Usage Disclosure
 
-- **Project level:** This repository was designed and authored with AI coding agent assistance under direct human architectural direction, review, and verification (aligned with [VisiData AI Contribution Levels](https://www.visidata.org/blog/2026/ai/) and [AI Disclosure Badges](https://github.com/dcondrey/ai-disclosure-badges/blob/main/docs/ai-assisted.md)).
+- **Project level:** This repository uses [Level 7 AI assistance](https://www.visidata.org/blog/2026/ai/) ([W3C `ai-assisted`](https://github.com/dcondrey/ai-disclosure-badges/blob/main/docs/ai-assisted.md))—designed and steered under human architectural direction, policy decisions, and automated verification, with skill docs, scripts, schemas, and tests authored with AI coding agent assistance.
 - **Contributor policy:** AI-assisted pull requests are welcome provided the contributor understands, tests, and takes responsibility for every change, discloses significant AI assistance in the PR template, and follows all validation and SHA-pinning rules.
 
 ## Roadmap
