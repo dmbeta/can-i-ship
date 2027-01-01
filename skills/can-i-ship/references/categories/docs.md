@@ -13,8 +13,10 @@
 ## Fixed Finding Groups
 
 - **`DOCS.1` — Installation, Setup & Scope Disclaimer:**
-  - Clear **end-user installation** instructions (how to install/run the app, CLI, or library).
-  - Clear **developer setup** instructions (dev environment, lockfiles, toolchain manager like `mise`, how to run tests/linters).
+  - Real, project-specific `README.md` (flag untouched framework-generator boilerplate like default `create-next-app` / `create-react-app` or empty `# project-name`).
+  - Clear **end-user installation** instructions, explicit **prerequisites** (runtime versions plus any external system binaries invoked by scripts/subprocess calls such as `ffmpeg`, `jq`, `docker`, `graphviz`), and `.env.example` / `.env.template` when non-`INFRA` CLIs or apps require environment variables.
+  - Clear **developer setup** instructions (dev environment, lockfiles, toolchain manager like `mise`, predictable test/lint commands).
+  - **UI project visuals (non-blocking `LOW`/`INFO`):** For web, desktop, mobile, or TUI projects, note if the README lacks a screenshot, demo GIF, or quick visual preview.
   - For `poc-research` and `educational-template` tiers: explicit README **non-production / scope disclaimer** (and for `educational-template`, a note on *what was intentionally simplified vs. what must be hardened before production*).
 - **`DOCS.2` — Freshness & Code-vs-Docs Drift:** Cross-check README examples, CLI flags/subcommands, exported API signatures, config keys, and environment variables against actual source code to detect stale or broken documentation.
 - **`DOCS.3` — Links, Markdown Quality & Spelling:** Broken internal/external links, Markdown lint issues, and spelling errors.

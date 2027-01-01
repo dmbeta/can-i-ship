@@ -13,17 +13,17 @@
 
 ## Fixed Finding Groups
 
-- **`GOV.1` — Legal, Security & Community Health Docs:** Declared `LICENSE`, `SECURITY.md` / private vulnerability reporting, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, PR and issue templates.
+- **`GOV.1` — Legal, Security & Community Health Docs:** Declared `LICENSE`, `SECURITY.md` / private vulnerability reporting, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, PR and issue templates, and `CODEOWNERS` (for multi-maintainer or team repositories only; `N/A` for solo/small scripts).
 - **`GOV.2` — Agentic Docs, External Skills & AI Disclosure:** `AGENTS.md` / `CLAUDE.md` presence, `skills-lock.json` or README attribution for external skills used, project-level AI contribution disclosure statement/badge, and contributor policy for AI-assisted PRs (inspect commit trailers `Co-authored-by:`, `Assisted-by:`, `Generated-by:`).
 - **`GOV.3` — Forge Branch Protections & Rulesets:** Default branch protections, required status checks, PR reviews, force-push blocks, protected tags (delegated to matched forge pack with plan-tier awareness and manual JSON fallback).
-- **`GOV.4` — Inclusive Language & Repository Hygiene:** Offensive/non-inclusive language across docs, source, and full git commit history; stray compiled binaries or build artifacts; `.gitignore` / `.gitattributes` hygiene; leaked internal hostnames, private IPs, or staging URLs; forge metadata (description, topics).
+- **`GOV.4` — Inclusive Language & Repository Hygiene:** Offensive/non-inclusive language across docs, source, and full git commit history; stray compiled binaries, committed `node_modules/` / `.venv/` / `.DS_Store` / `Thumbs.db`; `.gitignore` / `.gitattributes` (including `linguist-vendored` for generated/vendored directories); leaked internal hostnames, private IPs, staging URLs, or **hardcoded local absolute paths** (`/Users/<name>/`, `/home/<name>/`, `C:\Users\...`); branch & commit hygiene (stale merged remote branches via `git branch -r --merged`, `delete_branch_on_merge`, obvious monolith `Add files via upload` commits); forge metadata (description, topics, homepage URL, and unused empty tabs like Wiki/Projects/Discussions).
 
 ## Deference Order & Tools
 
 1. **Official deterministic tools:**
    - Delegate forge API/CLI queries to the matched **forge pack** (`github.md`, `gitlab.md`, `gitea-forgejo.md`, `generic-git.md`).
    - Inclusive language: `alex` on Markdown/docs AND piped commit history (`git log --format=%B | alex --stdin`), `woke` on source code.
-   - Repo hygiene: `git ls-files` binary/size check, regex search for internal hostnames (`.internal`, `.corp`, `.local`, hardcoded staging URLs), OpenSSF `scorecard` (`Branch-Protection`, `Security-Policy`, `License`).
+   - Repo hygiene: `git ls-files` binary/size/vendor-dir check (`node_modules/`, `.venv/`, `.DS_Store`), regex search for internal hostnames (`.internal`, `.corp`, `.local`, hardcoded staging URLs) and hardcoded local home paths (`/Users/<name>/`, `/home/<name>/`, `C:\Users\<name>\`), `git branch -r --merged` stale-branch check, OpenSSF `scorecard` (`Branch-Protection`, `Security-Policy`, `License`).
    - Emit `PLAN-GATED` on forge `403`/`404` plan-limit errors and `SKIPPED` when CLIs/network are unavailable.
 2. **Living standards:** OpenSSF Best Practices Badge, Contributor Covenant, REUSE 3.x, VisiData AI Contribution Levels, AI Disclosure Badges.
 3. **Pinned external skills:** `dcondrey-ai-disclosure-badges`, `trailofbits-skills-curated`.
@@ -33,7 +33,8 @@
 
 - Verify `alex` / `woke` matches in technical context (e.g., standard git branch names in legacy docs, quoted third-party identifiers, or domain terms like "abort signal") and filter clear technical false positives while keeping genuinely offensive or exclusionary wording.
 - Distinguish private/free-tier forge API `403`/`404` errors (`PLAN-GATED`) from unconfigured protections on public/paid repos (`HIGH`/`MEDIUM`).
-- Do not flag intentional public documentation example domains (`example.com`, `localhost`) as leaked internal hostnames.
+- Do not flag intentional public documentation example domains (`example.com`, `localhost`) as leaked internal hostnames, or clearly illustrative example paths in docs/tests as hardcoded local paths.
+- Keep stale remote branches, empty forge tabs (`NEEDS-DECISION`), `linguist-vendored`, and commit-history hygiene strictly non-blocking (`INFO`/`LOW`).
 
 ## Manual Checks
 

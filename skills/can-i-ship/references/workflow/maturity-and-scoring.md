@@ -31,6 +31,7 @@ Release readiness depends on what the project is trying to be. Calibrate every f
 2. **Pre-production / staging / preview environments (`INFRA.5`):** **Never** a `BLOCKER`. Always emit as `NEEDS-DECISION` with hosting/DB cost tradeoffs. If parameterized IaC or multi-environment CI workflows already exist, highlight that adding staging looks low-effort.
 3. **Intentional manual release promotion (`REL.2`):** Never penalize automated builds paired with an intentional manual promotion gate (e.g., automated TestFlight beta push + manual iOS App Store submission). Only penalize manual, error-prone *build/packaging*.
 4. **`poc-research` vs. `educational-template`:** Both require an explicit README scope disclaimer (`DOCS.1`). `educational-template` additionally flags OWASP anti-patterns, broken dependency bounds, and poor A11Y because learners copy-paste templates into real projects—and checks for a "what to harden before production" section.
+5. **Anti-over-engineering (respect project scope):** Never penalize small, single-purpose utilities, weekend scripts, or `poc-research`/`alpha-hobby` repos for skipping multi-team ceremony (`CODEOWNERS`, `CODE_OF_CONDUCT.md`, `.editorconfig`, ADRs, `.devcontainer/`, or multi-stage CI). Mark disproportionate items `N/A` or omit them rather than generating noisy checkbox fatigue.
 
 ## Fair Grading & Verdict Rules
 

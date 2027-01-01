@@ -12,7 +12,9 @@
 
 ## Fixed Finding Groups
 
-- **`QUAL.1` — Linting, Formatting & Type Checking Config:** Standalone configs or standardized manifest sections (e.g., `pyproject.toml`, `biome.json`, `.golangci.yml`, `clippy.toml`, `tsconfig.json`).
+- **`QUAL.1` — Linting, Formatting, Type Checking & Contributor Ergonomics:**
+  - Standalone configs or standardized manifest sections (e.g., `pyproject.toml`, `biome.json`, `.golangci.yml`, `clippy.toml`, `tsconfig.json`). Defer leftover debug prints (`console.log`, `print("asdf")`) and dead/unused code strictly to deterministic linter rules (e.g., Ruff `T20`/`ERA`, ESLint `no-console`) rather than line-by-line code review.
+  - Non-blocking `INFO`/`LOW` contributor ergonomics (skip for tiny solo scripts): `.editorconfig` for cross-editor whitespace/newline consistency, and a single discoverable task runner (`mise.toml`, `Makefile`, `justfile`, `Taskfile.yml`, or `package.json` scripts) for multi-step repos.
 - **`QUAL.2` — Git Hooks & Contributor Guardrails:** Presence and configuration of `mise` built-in hooks, `prek`, `pre-commit`, `lefthook`, or `hk`.
 - **`QUAL.3` — PR & Default Branch CI Enforcement:** Automated workflows running linting, formatting, type checks, and tests on pull requests and merges to the default branch.
 - **`QUAL.4` — CI/CD Workflow Syntax & Security Static Analysis:** Unpinned third-party CI actions (tags instead of full commit SHAs), script injection via untrusted PR inputs (`github.event.pull_request.title`, etc.), overly broad `GITHUB_TOKEN` permissions, and workflow syntax errors.

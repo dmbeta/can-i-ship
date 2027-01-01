@@ -19,7 +19,7 @@
   - **Runtime & Toolchain EOL:** Check declared minimum/target runtimes (`requires-python`, `package.json` `engines`, `go.mod`, `mise.toml`) against living `endoflife.date` cycles (never hardcode EOL tables).
   - **Libraries:** Compatible version ranges (flagging unpinned bare package names like `pandas` and overly rigid single point-release pins where a compatible range belongs).
   - **Applications / Services:** Committed lockfiles and reproducible (`--frozen` / `--locked`) installs in CI/containers.
-  - **Hygiene:** Unused or erroneous dependencies listed in manifests.
+  - **Manifest & Dev/Prod Hygiene:** Clean primary manifests (flagging `pip freeze > requirements.txt`-style global environment dumps), separated dev vs. production dependencies (flagging test/lint/format tools like `pytest`, `ruff`, `eslint`, `prettier` bundled as runtime dependencies), and unused or erroneous dependencies.
 
 ## Deference Order & Tools
 

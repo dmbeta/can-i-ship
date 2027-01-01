@@ -41,6 +41,7 @@
 ## Common Pitfalls
 
 - Publishing a library with bare unpinned dependencies or exact `==` pins that break downstream resolvers.
+- Dumping a global environment with `pip freeze > requirements.txt` instead of declaring direct dependencies cleanly in `pyproject.toml`, or placing dev tools (`pytest`, `ruff`, `mypy`, `pyrefly`) in runtime `[project.dependencies]` instead of `[dependency-groups]`.
 - Forgetting `py.typed` marker in typed libraries.
 - Committing `.venv/` or using `pip install -r requirements.txt` without hashes/lockfiles in production containers.
 - Running `bandit` without verifying `B101` (`assert` in tests) false positives.

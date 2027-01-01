@@ -10,10 +10,10 @@
 
 When `allowNetworkLookups == true` and `gh` is authenticated:
 
-1. Check visibility first (drives plan-tier gating):
+1. Check visibility, metadata, and enabled tabs first (drives plan-tier gating and `GOV.4` hygiene):
 
    ```bash
-   gh repo view --json isPrivate,defaultBranchRef,hasIssuesEnabled,repositoryTopics,description
+   gh repo view --json isPrivate,defaultBranchRef,hasIssuesEnabled,hasWikiEnabled,hasProjectsEnabled,hasDiscussionsEnabled,repositoryTopics,description,homepageUrl
    ```
 
 2. Check modern **Rulesets** (preferred over legacy branch protection):

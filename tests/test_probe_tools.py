@@ -219,5 +219,22 @@ def test_discover_self_repo() -> None:
     assert "agent-skill" in profile["projectTypes"]
     assert profile["signals"]["governance"]["hasLicense"] is True
     assert profile["signals"]["governance"]["hasSecurityPolicy"] is True
+    assert profile["signals"]["governance"]["hasCodeowners"] is True
     assert profile["signals"]["hooksAndCi"]["hasMise"] is True
+    assert profile["signals"]["hooksAndCi"]["hasEditorConfig"] is True
+    assert profile["signals"]["hooksAndCi"]["hasTaskRunner"] is True
+    assert profile["signals"]["infra"]["hasDevContainer"] is False
     assert profile["reportDirGitignored"] is True
+
+
+def test_discover_devcontainer_and_task_runner_signals(tmp_path: Path) -> None:
+    repo = tmp_path / "service-repo"
+    (repo / ".devcontainer").mkdir(parents=True)
+    (repo / ".devcontainer" / "devcontainer.json").write_text("{}\n", encoding="utf-8")
+    (repo / "package.json").write_text(
+        json.dumps({"name": "svc", "scripts": {"test": "vitest"}}), encoding="utf-8"
+    )
+    profile = probe_tools.discover_repo(repo)
+    assert profile["signals"]["infra"]["hasDevContainer"] is True
+    assert profile["signals"]["hooksAndCi"]["hasTaskRunner"] is True
+    assert profile["signals"]["hooksAndCi"]["hasEditorConfig"] is False

@@ -13,7 +13,7 @@
 
 ## Fixed Finding Groups
 
-- **`INFRA.1` — IaC Definition & External Infra Dependencies:** Whether infrastructure is codified (Terraform/OpenTofu, SAM/CDK, Pulumi, Docker/Compose, Kubernetes/Helm), whether it depends on pre-existing cloud infrastructure, and whether external infrastructure lives in a documented separate repository.
+- **`INFRA.1` — IaC Definition, Local Dev Reproducibility & External Infra Dependencies:** Whether infrastructure is codified (Terraform/OpenTofu, SAM/CDK, Pulumi, Docker/Compose, Kubernetes/Helm), whether it depends on pre-existing cloud infrastructure, and whether external infrastructure lives in a documented separate repository. For multi-service stacks that require local databases, caches, or specialized OS libraries to run, note (as non-blocking `INFO`/`NEEDS-DECISION`) whether a reproducible local setup (dev `compose.yml` or `.devcontainer/`) exists.
 - **`INFRA.2` — IaC & Container Misconfiguration Scanning:** Security and hardening checks across containers, Terraform/OpenTofu, Kubernetes, and cloud templates (delegates to matched stack packs).
 - **`INFRA.3` — Deployment Automation, Migrations & Rollback:** Automated CI/CD deployment vs. manual scripts, reversible database migrations, documented/tested rollback procedure, and `.env.example` / config template hygiene (no default production secrets).
 - **`INFRA.4` — Operational Readiness & Privacy Basics:** Health/readiness endpoints (`/healthz`, `/readyz`), structured logging without secrets/PII, network/DB timeouts & retries, graceful shutdown (`SIGTERM`), and basic data-privacy posture (retention, deletion, privacy notice) when collecting user data.

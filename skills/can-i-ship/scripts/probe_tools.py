@@ -91,6 +91,7 @@ class InfraSignals(TypedDict):
     hasOtherIaC: bool
     hasParameterizedIaC: bool
     hasStagingOrPreviewSignal: bool
+    hasDevContainer: bool
 
 
 class MatchedPacks(TypedDict):
@@ -461,6 +462,8 @@ def detect_stacks(files: list[str]) -> tuple[list[str], InfraSignals]:
             if f.startswith((".github/workflows/", "environments/", "envs/", "deploy/"))
             or f.endswith((".tfvars", ".yml", ".yaml"))
         ),
+        "hasDevContainer": ".devcontainer/devcontainer.json" in set(files)
+        or ".devcontainer.json" in set(files),
     }
     return stacks, infra_signals
 
@@ -581,6 +584,16 @@ def detect_signals(repo: Path, files: list[str], is_git: bool) -> dict[str, Any]
         ):
             has_prerelease_tags = True
 
+    has_pkg_scripts = False
+    pkg_path = repo / "package.json"
+    if pkg_path.is_file():
+        try:
+            loaded = json.loads(pkg_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("scripts"), dict):
+                has_pkg_scripts = bool(loaded["scripts"])
+        except (OSError, json.JSONDecodeError):
+            has_pkg_scripts = False
+
     return {
         "governance": {
             "hasLicense": any(
@@ -590,12 +603,29 @@ def detect_signals(repo: Path, files: list[str], is_git: bool) -> dict[str, Any]
             or ".github/SECURITY.md" in file_set,
             "hasContributing": "CONTRIBUTING.MD" in basenames_upper,
             "hasCodeOfConduct": "CODE_OF_CONDUCT.MD" in basenames_upper,
+            "hasCodeowners": any(
+                f in file_set for f in ("CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS")
+            ),
             "hasAgenticDocs": "AGENTS.MD" in basenames_upper or "CLAUDE.MD" in basenames_upper,
             "hasSkillsLock": "skills-lock.json" in file_set,
             "aiTrailersInRecentCommits": ai_trailers,
         },
         "hooksAndCi": {
             "hasMise": "mise.toml" in file_set or ".mise.toml" in file_set,
+            "hasEditorConfig": ".editorconfig" in file_set,
+            "hasTaskRunner": has_pkg_scripts
+            or any(
+                f in file_set
+                for f in (
+                    "mise.toml",
+                    ".mise.toml",
+                    "Makefile",
+                    "justfile",
+                    "Justfile",
+                    "Taskfile.yml",
+                    "Taskfile.yaml",
+                )
+            ),
             "hasPreCommitConfig": ".pre-commit-config.yaml" in file_set,
             "hasLefthook": "lefthook.yml" in file_set or ".lefthook.yml" in file_set,
             "hasHk": "hk.pkl" in file_set,
