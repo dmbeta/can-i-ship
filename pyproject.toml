@@ -10,9 +10,15 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "pyrefly>=0.15,<1.0",
     "pytest>=8.0,<10.0",
     "ruff>=0.9,<1.0",
 ]
+
+[tool.pyrefly]
+project-includes = ["scripts", "skills/can-i-ship/scripts", "tests"]
+search-path = ["scripts", "skills/can-i-ship/scripts"]
+python-version = "3.11"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

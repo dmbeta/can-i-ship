@@ -35,6 +35,9 @@ jobs:
       - name: Run unit tests
         run: uv run --frozen pytest -v
 
+      - name: Type-check Python scripts and tests with pyrefly
+        run: uv run --frozen pyrefly check
+
       - name: Smoke test Phase 0 discovery probe on self
         run: python3 skills/can-i-ship/scripts/probe_tools.py --repo . --format summary
 

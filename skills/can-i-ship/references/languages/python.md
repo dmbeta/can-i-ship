@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | **Manifest / Lock** | `uv`, `poetry`, `pdm` | `uv lock --check` (or `poetry check --lock`) |
 | **Lint / Format** | `ruff` | `ruff check --output-format json .` & `ruff format --check .` |
-| **Type Check** | `basedpyright`, `mypy`, `ty` | `basedpyright --outputjson` / `mypy .` / `ty check` |
+| **Type Check** | `pyrefly`, `basedpyright`, `mypy`, `ty` | `pyrefly check` / `basedpyright --outputjson` / `mypy .` / `ty check` |
 | **SAST** | `bandit`, `semgrep` | `bandit -r src -f json` / `semgrep scan --config auto --json` |
 | **Vuln Scan** | `pip-audit`, `osv-scanner` | `pip-audit --format json` / `osv-scanner scan -r . --format json` |
 | **Unused Deps** | `deptry` | `deptry . --json-output -` |

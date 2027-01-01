@@ -19,43 +19,177 @@ import hashlib
 import json
 import re
 import sys
+from collections.abc import Mapping
+from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple, NotRequired, TypedDict
 
 SCHEMA_VERSION = "1.0.0"
 
-ALL_CATEGORIES = ["SEC", "DEP", "GOV", "QUAL", "TEST", "DOCS", "INFRA", "A11Y", "REL"]
 
-CATEGORY_TITLES = {
-    "SEC": "AppSec & Secrets",
-    "DEP": "Dependencies & Supply Chain",
-    "GOV": "Governance, Forge & OSS",
-    "QUAL": "Code Quality, Hooks & CI/CD",
-    "TEST": "Testing & Verification",
-    "DOCS": "Documentation & Accuracy",
-    "INFRA": "Infra, Deployment & Ops",
-    "A11Y": "Accessibility & Client Resilience",
-    "REL": "Release & Distribution",
+class Category(StrEnum):
+    SEC = "SEC"
+    DEP = "DEP"
+    GOV = "GOV"
+    QUAL = "QUAL"
+    TEST = "TEST"
+    DOCS = "DOCS"
+    INFRA = "INFRA"
+    A11Y = "A11Y"
+    REL = "REL"
+
+
+class Severity(StrEnum):
+    BLOCKER = "BLOCKER"
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
+    INFO = "INFO"
+
+
+class ExecutionType(StrEnum):
+    AUTO_FIXABLE = "AUTO-FIXABLE"
+    NEEDS_DECISION = "NEEDS-DECISION"
+    MANUAL_CHECK = "MANUAL-CHECK"
+    PLAN_GATED = "PLAN-GATED"
+    SKIPPED = "SKIPPED"
+
+
+class CategoryStatus(StrEnum):
+    PASS = "PASS"
+    WARN = "WARN"
+    FAIL = "FAIL"
+    PARTIAL = "PARTIAL"
+    STALE = "STALE"
+    NA = "N/A"
+
+
+class Verdict(StrEnum):
+    READY = "READY"
+    READY_WITH_NOTES = "READY WITH NOTES"
+    CONDITIONAL = "CONDITIONAL"
+    INCOMPLETE_AUDIT = "INCOMPLETE AUDIT"
+    NOT_READY = "NOT READY"
+
+
+class FindingStatus(StrEnum):
+    NEW = "new"
+    OPEN = "open"
+    CARRIED_OVER = "carried-over"
+
+
+class UserDecision(StrEnum):
+    FIX = "fix"
+    DEFER = "defer"
+    WONTFIX = "wontfix"
+    CONTEXT = "context"
+
+
+class FindingDict(TypedDict):
+    id: NotRequired[str]
+    fingerprint: str
+    category: str
+    group: int
+    ruleId: str
+    severity: str
+    executionType: str
+    title: str
+    source: str
+    locations: list[str]
+    references: list[str]
+    remediation: str
+    status: NotRequired[str]
+    decision: str | None
+    userNote: str | None
+
+
+class DeltaSummaryDict(TypedDict):
+    resolved: int
+    new: int
+    stillOpen: int
+    carriedOver: int
+    resolvedIds: list[str]
+
+
+class PreviousAuditDict(TypedDict):
+    commitSha: str | None
+    auditedAt: str | None
+    deltaSummary: DeltaSummaryDict
+
+
+class CategorySummaryDict(TypedDict):
+    category: str
+    status: str
+    grade: str
+    evaluatedChecks: int
+    coverageRatio: float | None
+    blockers: int
+    high: int
+    medium: int
+    low: int
+    info: int
+    manual: int
+    planGated: int
+    skipped: int
+    falsePositivesFiltered: int
+
+
+class ReportCardDict(TypedDict):
+    schemaVersion: str
+    generatedAt: str
+    auditedCommitSha: str | None
+    worktreeDirty: bool
+    previousAudit: PreviousAuditDict | None
+    projectProfile: dict[str, Any]
+    overallVerdict: str
+    categorySummaries: list[CategorySummaryDict]
+    findings: list[FindingDict]
+
+
+class AssignedFindings(NamedTuple):
+    findings: list[FindingDict]
+    previous_audit: PreviousAuditDict | None
+
+
+class SummaryAndVerdict(NamedTuple):
+    summaries: list[CategorySummaryDict]
+    verdict: Verdict
+
+
+ALL_CATEGORIES: tuple[Category, ...] = tuple(Category)
+CATEGORY_ORDER: dict[str, int] = {cat.value: idx for idx, cat in enumerate(ALL_CATEGORIES)}
+
+CATEGORY_TITLES: dict[Category, str] = {
+    Category.SEC: "AppSec & Secrets",
+    Category.DEP: "Dependencies & Supply Chain",
+    Category.GOV: "Governance, Forge & OSS",
+    Category.QUAL: "Code Quality, Hooks & CI/CD",
+    Category.TEST: "Testing & Verification",
+    Category.DOCS: "Documentation & Accuracy",
+    Category.INFRA: "Infra, Deployment & Ops",
+    Category.A11Y: "Accessibility & Client Resilience",
+    Category.REL: "Release & Distribution",
 }
 
-SEVERITY_RANK = {
-    "BLOCKER": 0,
-    "HIGH": 1,
-    "MEDIUM": 2,
-    "LOW": 3,
-    "INFO": 4,
+SEVERITY_RANK: dict[str, int] = {
+    Severity.BLOCKER.value: 0,
+    Severity.HIGH.value: 1,
+    Severity.MEDIUM.value: 2,
+    Severity.LOW.value: 3,
+    Severity.INFO.value: 4,
 }
 
-VALID_EXECUTION_TYPES = {
-    "AUTO-FIXABLE",
-    "NEEDS-DECISION",
-    "MANUAL-CHECK",
-    "PLAN-GATED",
-    "SKIPPED",
-}
+VALID_CATEGORIES: frozenset[str] = frozenset(Category)
+VALID_EXECUTION_TYPES: frozenset[str] = frozenset(ExecutionType)
+CARRYOVER_DECISIONS: frozenset[str] = frozenset(
+    {UserDecision.DEFER.value, UserDecision.WONTFIX.value, UserDecision.CONTEXT.value}
+)
+NON_PENALIZING_DECISIONS: frozenset[str] = frozenset(
+    {UserDecision.DEFER.value, UserDecision.WONTFIX.value}
+)
 
 # Defensive secret-redaction regexes (never let raw matched credentials hit disk/issues)
-SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(AKIA[0-9A-Z]{4})[0-9A-Z]{12}\b"), r"\1****[REDACTED]"),
     (re.compile(r"\b(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{12,}\b"), r"\1****[REDACTED]"),
     (re.compile(r"\b(sk-[A-Za-z0-9_-]{4})[A-Za-z0-9_-]{16,}\b"), r"\1****[REDACTED]"),
@@ -66,7 +200,7 @@ SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
         ),
         "[REDACTED PRIVATE KEY BLOCK]",
     ),
-]
+)
 
 
 def redact_secrets(text: str) -> str:
@@ -89,7 +223,7 @@ def index_to_letters(idx: int) -> str:
     return "".join(reversed(chars))
 
 
-def compute_fingerprint(finding: dict[str, Any]) -> str:
+def compute_fingerprint(finding: Mapping[str, Any]) -> str:
     """Compute a deterministic 8-char hex fingerprint for stable cross-run matching."""
     cat = str(finding.get("category", "")).upper().strip()
     group = str(finding.get("group", 1)).strip()
@@ -103,10 +237,10 @@ def compute_fingerprint(finding: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
 
 
-def sanitize_finding(raw: dict[str, Any]) -> dict[str, Any]:
+def sanitize_finding(raw: Mapping[str, Any]) -> FindingDict:
     """Normalize and redact a single finding dictionary."""
     cat = str(raw["category"]).upper()
-    if cat not in CATEGORY_TITLES:
+    if cat not in VALID_CATEGORIES:
         raise ValueError(f"Unknown category: {cat}")
 
     sev = str(raw["severity"]).upper()
@@ -123,7 +257,12 @@ def sanitize_finding(raw: dict[str, Any]) -> dict[str, Any]:
 
     locations = [redact_secrets(str(loc)) for loc in (raw.get("locations") or [])]
     references = [redact_secrets(str(ref)) for ref in (raw.get("references") or [])]
-    cleaned: dict[str, Any] = {
+    raw_decision = raw.get("decision")
+    decision: str | None = str(raw_decision) if raw_decision is not None else None
+    raw_note = raw.get("userNote")
+    user_note: str | None = redact_secrets(str(raw_note)) if raw_note else None
+
+    cleaned: FindingDict = {
         "category": cat,
         "group": group,
         "ruleId": str(raw.get("ruleId") or "").strip(),
@@ -134,19 +273,20 @@ def sanitize_finding(raw: dict[str, Any]) -> dict[str, Any]:
         "locations": locations,
         "references": references,
         "remediation": redact_secrets(str(raw["remediation"]).strip()),
-        "decision": raw.get("decision"),
-        "userNote": redact_secrets(str(raw["userNote"])) if raw.get("userNote") else None,
+        "decision": decision,
+        "userNote": user_note,
+        "fingerprint": "",
     }
     cleaned["fingerprint"] = compute_fingerprint(cleaned)
     return cleaned
 
 
 def assign_ids_and_carry_over(
-    findings: list[dict[str, Any]],
-    previous_report: dict[str, Any] | None,
-) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    findings: list[FindingDict],
+    previous_report: Mapping[str, Any] | None,
+) -> AssignedFindings:
     """Assign deterministic IDs, preserve prior annotations, and compute delta summary."""
-    prev_by_fp: dict[str, dict[str, Any]] = {}
+    prev_by_fp: dict[str, Mapping[str, Any]] = {}
     if previous_report:
         for pf in previous_report.get("findings") or []:
             fp = pf.get("fingerprint")
@@ -157,7 +297,7 @@ def assign_ids_and_carry_over(
     sorted_findings = sorted(
         findings,
         key=lambda f: (
-            ALL_CATEGORIES.index(f["category"]),
+            CATEGORY_ORDER[f["category"]],
             f["group"],
             SEVERITY_RANK[f["severity"]],
             f["ruleId"],
@@ -176,14 +316,20 @@ def assign_ids_and_carry_over(
             if isinstance(prev_id, str) and prev_id.startswith(prefix) and prev_id not in used_ids:
                 f["id"] = prev_id
                 used_ids.add(prev_id)
-            if not f.get("decision") and prev.get("decision") in {"defer", "wontfix", "context"}:
-                f["decision"] = prev["decision"]
-                f["userNote"] = prev.get("userNote") or f["decision"]
-                f["status"] = "carried-over"
+            prev_decision = prev.get("decision")
+            if (
+                not f["decision"]
+                and isinstance(prev_decision, str)
+                and prev_decision in CARRYOVER_DECISIONS
+            ):
+                f["decision"] = prev_decision
+                prev_note = prev.get("userNote")
+                f["userNote"] = str(prev_note) if prev_note else prev_decision
+                f["status"] = FindingStatus.CARRIED_OVER.value
             else:
-                f["status"] = "open"
+                f["status"] = FindingStatus.OPEN.value
         else:
-            f["status"] = "new" if previous_report else "open"
+            f["status"] = FindingStatus.NEW.value if previous_report else FindingStatus.OPEN.value
 
     # Second pass: assign sequential deterministic IDs for any finding without an ID
     counters: dict[tuple[str, int], int] = {}
@@ -202,7 +348,7 @@ def assign_ids_and_carry_over(
                 break
 
     if not previous_report:
-        return sorted_findings, None
+        return AssignedFindings(findings=sorted_findings, previous_audit=None)
 
     current_fps = {f["fingerprint"] for f in sorted_findings}
     resolved_ids = [
@@ -210,28 +356,37 @@ def assign_ids_and_carry_over(
         for fp, pf in prev_by_fp.items()
         if fp not in current_fps
     ]
-    delta = {
-        "commitSha": previous_report.get("auditedCommitSha"),
-        "auditedAt": previous_report.get("generatedAt"),
+    prev_sha = previous_report.get("auditedCommitSha")
+    prev_at = previous_report.get("generatedAt")
+    delta: PreviousAuditDict = {
+        "commitSha": prev_sha if isinstance(prev_sha, str) else None,
+        "auditedAt": prev_at if isinstance(prev_at, str) else None,
         "deltaSummary": {
             "resolved": len(resolved_ids),
-            "new": sum(1 for f in sorted_findings if f["status"] == "new"),
-            "stillOpen": sum(1 for f in sorted_findings if f["status"] == "open"),
-            "carriedOver": sum(1 for f in sorted_findings if f["status"] == "carried-over"),
+            "new": sum(1 for f in sorted_findings if f.get("status") == FindingStatus.NEW.value),
+            "stillOpen": sum(
+                1 for f in sorted_findings if f.get("status") == FindingStatus.OPEN.value
+            ),
+            "carriedOver": sum(
+                1 for f in sorted_findings if f.get("status") == FindingStatus.CARRIED_OVER.value
+            ),
             "resolvedIds": sorted(resolved_ids),
         },
     }
-    return sorted_findings, delta
+    return AssignedFindings(findings=sorted_findings, previous_audit=delta)
 
 
 def compute_summaries_and_verdict(
-    profile: dict[str, Any],
-    category_payloads: dict[str, dict[str, Any]],
-    findings: list[dict[str, Any]],
-) -> tuple[list[dict[str, Any]], str]:
+    profile: Mapping[str, Any],
+    category_payloads: Mapping[str, Mapping[str, Any]],
+    findings: list[FindingDict],
+) -> SummaryAndVerdict:
     """Calculate fair per-category grades and overall readiness verdict."""
-    triggered = set(profile.get("triggeredCategories") or ALL_CATEGORIES)
-    summaries: list[dict[str, Any]] = []
+    raw_triggered = profile.get("triggeredCategories")
+    triggered: set[str] = (
+        {str(c) for c in raw_triggered} if raw_triggered else {c.value for c in ALL_CATEGORIES}
+    )
+    summaries: list[CategorySummaryDict] = []
 
     total_blockers = 0
     total_high = 0
@@ -241,12 +396,13 @@ def compute_summaries_and_verdict(
     total_skipped = 0
 
     for cat in ALL_CATEGORIES:
-        if cat not in triggered:
+        cat_code = cat.value
+        if cat_code not in triggered:
             summaries.append(
                 {
-                    "category": cat,
-                    "status": "N/A",
-                    "grade": "N/A",
+                    "category": cat_code,
+                    "status": CategoryStatus.NA.value,
+                    "grade": CategoryStatus.NA.value,
                     "evaluatedChecks": 0,
                     "coverageRatio": None,
                     "blockers": 0,
@@ -262,8 +418,8 @@ def compute_summaries_and_verdict(
             )
             continue
 
-        cat_findings = [f for f in findings if f["category"] == cat]
-        payload = category_payloads.get(cat, {})
+        cat_findings = [f for f in findings if f["category"] == cat_code]
+        payload = category_payloads.get(cat_code, {})
         evaluated = int(payload.get("evaluatedChecks", 0))
         fp_filtered = int(payload.get("falsePositivesFiltered", 0))
         is_stale = bool(payload.get("stale", False))
@@ -271,27 +427,27 @@ def compute_summaries_and_verdict(
         blockers = high = medium = low = info = manual = plan_gated = skipped = 0
         for f in cat_findings:
             et = f["executionType"]
-            if et == "SKIPPED":
+            if et == ExecutionType.SKIPPED.value:
                 skipped += 1
                 continue
-            if et == "PLAN-GATED":
+            if et == ExecutionType.PLAN_GATED.value:
                 plan_gated += 1
                 continue
-            if et == "MANUAL-CHECK":
+            if et == ExecutionType.MANUAL_CHECK.value:
                 manual += 1
                 continue
             # Carried-over wontfix/defer do not penalize active severity counts
-            if f.get("decision") in {"wontfix", "defer"}:
+            if f["decision"] in NON_PENALIZING_DECISIONS:
                 continue
 
             sev = f["severity"]
-            if sev == "BLOCKER":
+            if sev == Severity.BLOCKER.value:
                 blockers += 1
-            elif sev == "HIGH":
+            elif sev == Severity.HIGH.value:
                 high += 1
-            elif sev == "MEDIUM":
+            elif sev == Severity.MEDIUM.value:
                 medium += 1
-            elif sev == "LOW":
+            elif sev == Severity.LOW.value:
                 low += 1
             else:
                 info += 1
@@ -305,26 +461,26 @@ def compute_summaries_and_verdict(
         coverage = round(evaluated / denom, 3) if denom > 0 else 1.0
 
         if is_stale:
-            status = "STALE"
-            grade = "STALE"
+            status = CategoryStatus.STALE
+            grade = CategoryStatus.STALE.value
         elif blockers > 0:
-            status = "FAIL"
+            status = CategoryStatus.FAIL
             grade = "F"
         elif high >= 3:
-            status = "FAIL"
+            status = CategoryStatus.FAIL
             grade = "D"
         elif skipped > 0 and coverage < 0.70:
-            status = "PARTIAL"
+            status = CategoryStatus.PARTIAL
             base_letter = "C" if high >= 1 else ("B" if medium >= 1 else "A")
             grade = f"{base_letter} (Partial - {skipped} skipped)"
         elif high >= 1:
-            status = "WARN"
+            status = CategoryStatus.WARN
             grade = "C"
         elif medium >= 1:
-            status = "WARN"
+            status = CategoryStatus.WARN
             grade = "B"
         else:
-            status = "PASS"
+            status = CategoryStatus.PASS
             grade = "A"
 
         total_blockers += blockers
@@ -336,8 +492,8 @@ def compute_summaries_and_verdict(
 
         summaries.append(
             {
-                "category": cat,
-                "status": status,
+                "category": cat_code,
+                "status": status.value,
                 "grade": grade,
                 "evaluatedChecks": evaluated,
                 "coverageRatio": coverage,
@@ -357,25 +513,25 @@ def compute_summaries_and_verdict(
     overall_coverage = (total_evaluated / overall_denom) if overall_denom > 0 else 1.0
 
     if total_blockers > 0:
-        verdict = "NOT READY"
+        verdict = Verdict.NOT_READY
     elif total_skipped > 0 and overall_coverage < 0.70:
-        verdict = "INCOMPLETE AUDIT"
+        verdict = Verdict.INCOMPLETE_AUDIT
     elif total_high > 0:
-        verdict = "CONDITIONAL"
+        verdict = Verdict.CONDITIONAL
     elif total_medium > 0 or total_low_info_manual > 0:
-        verdict = "READY WITH NOTES"
+        verdict = Verdict.READY_WITH_NOTES
     else:
-        verdict = "READY"
+        verdict = Verdict.READY
 
-    return summaries, verdict
+    return SummaryAndVerdict(summaries=summaries, verdict=verdict)
 
 
-def render_markdown(report: dict[str, Any], redact_public_sec: bool = False) -> str:
+def render_markdown(report: ReportCardDict, redact_public_sec: bool = False) -> str:
     """Render report-card JSON into human-readable Markdown with commit-SHA anchor."""
     profile = report["projectProfile"]
-    commit_sha = report.get("auditedCommitSha")
+    commit_sha = report["auditedCommitSha"]
     short_sha = commit_sha[:7] if isinstance(commit_sha, str) else "uncommitted"
-    worktree_label = "dirty worktree" if report.get("worktreeDirty") else "clean"
+    worktree_label = "dirty worktree" if report["worktreeDirty"] else "clean"
 
     meta = {
         "schemaVersion": report["schemaVersion"],
@@ -411,12 +567,12 @@ def render_markdown(report: dict[str, Any], redact_public_sec: bool = False) -> 
             ]
         )
 
-    prev = report.get("previousAudit")
-    if prev and prev.get("deltaSummary"):
+    prev = report["previousAudit"]
+    if prev is not None:
         ds = prev["deltaSummary"]
-        prev_sha = prev.get("commitSha")
+        prev_sha = prev["commitSha"]
         prev_short = prev_sha[:7] if isinstance(prev_sha, str) else "prior run"
-        resolved_str = f" ({', '.join(ds['resolvedIds'])})" if ds.get("resolvedIds") else ""
+        resolved_str = f" ({', '.join(ds['resolvedIds'])})" if ds["resolvedIds"] else ""
         lines.extend(
             [
                 f"## Delta Summary (Since `{prev_short}`)",
@@ -446,16 +602,16 @@ def render_markdown(report: dict[str, Any], redact_public_sec: bool = False) -> 
 
     lines.extend(["", "---", "", "## Findings by Category", ""])
 
-    findings_by_cat: dict[str, list[dict[str, Any]]] = {c: [] for c in ALL_CATEGORIES}
+    findings_by_cat: dict[str, list[FindingDict]] = {c.value: [] for c in ALL_CATEGORIES}
     for f in report["findings"]:
         findings_by_cat[f["category"]].append(f)
 
     for s in report["categorySummaries"]:
-        cat = s["category"]
-        if s["status"] == "N/A":
+        cat_code = s["category"]
+        if s["status"] == CategoryStatus.NA.value:
             continue
-        cat_findings = findings_by_cat[cat]
-        lines.append(f"### {cat} — {CATEGORY_TITLES[cat]}")
+        cat_findings = findings_by_cat[cat_code]
+        lines.append(f"### {cat_code} — {CATEGORY_TITLES[Category(cat_code)]}")
         lines.append("")
 
         if not cat_findings:
@@ -463,17 +619,22 @@ def render_markdown(report: dict[str, Any], redact_public_sec: bool = False) -> 
             lines.append("")
             continue
 
-        if redact_public_sec and cat == "SEC":
+        if redact_public_sec and cat_code == Category.SEC.value:
             lines.append(
-                f"- **[{cat}.REDACTED]** `{len(cat_findings)}` security finding(s) tracked privately in local `.can-i-ship/report-card.md` (exploit details omitted from public issue)."
+                f"- **[{cat_code}.REDACTED]** `{len(cat_findings)}` security finding(s) tracked privately in local `.can-i-ship/report-card.md` (exploit details omitted from public issue)."
             )
             lines.append("")
             continue
 
         for f in cat_findings:
-            if redact_public_sec and cat == "DEP" and f["severity"] in {"BLOCKER", "HIGH"}:
+            fid = f.get("id", f["fingerprint"])
+            if (
+                redact_public_sec
+                and cat_code == Category.DEP.value
+                and f["severity"] in {Severity.BLOCKER.value, Severity.HIGH.value}
+            ):
                 lines.append(
-                    f"- **[{f['id']}]** `{f['severity']}` `{f['executionType']}` **Dependency security advisory tracked privately** <!-- fp:{f['fingerprint']} -->"
+                    f"- **[{fid}]** `{f['severity']}` `{f['executionType']}` **Dependency security advisory tracked privately** <!-- fp:{f['fingerprint']} -->"
                 )
                 lines.append(
                     "  - *Details:* Omitted from public issue; see local `.can-i-ship/report-card.md`."
@@ -481,9 +642,12 @@ def render_markdown(report: dict[str, Any], redact_public_sec: bool = False) -> 
                 lines.append("")
                 continue
 
-            status_badge = f" `{f['status'].upper()}`" if f.get("status") == "carried-over" else ""
+            status_val = f.get("status")
+            status_badge = (
+                f" `{status_val.upper()}`" if status_val == FindingStatus.CARRIED_OVER.value else ""
+            )
             lines.append(
-                f"- **[{f['id']}]** `{f['severity']}` `{f['executionType']}`{status_badge} **{f['title']}** <!-- fp:{f['fingerprint']} -->"
+                f"- **[{fid}]** `{f['severity']}` `{f['executionType']}`{status_badge} **{f['title']}** <!-- fp:{f['fingerprint']} -->"
             )
             loc_str = (
                 f" — {', '.join(f'`{loc}`' for loc in f['locations'])}" if f["locations"] else ""
@@ -492,7 +656,7 @@ def render_markdown(report: dict[str, Any], redact_public_sec: bool = False) -> 
             if f["references"]:
                 lines.append(f"  - *Reference:* {', '.join(f['references'])}")
             lines.append(f"  - *Remediation:* {f['remediation']}")
-            if f.get("userNote"):
+            if f["userNote"]:
                 lines.append(f"  - *User Note:* {f['userNote']}")
             else:
                 lines.append("  - *User Note:* <!-- reply: fix / defer / wontfix / context -->")
@@ -513,32 +677,33 @@ def render_markdown(report: dict[str, Any], redact_public_sec: bool = False) -> 
 
 def build_report(
     profile: dict[str, Any],
-    category_payloads: dict[str, dict[str, Any]],
-    previous_report: dict[str, Any] | None = None,
+    category_payloads: Mapping[str, Mapping[str, Any]],
+    previous_report: Mapping[str, Any] | None = None,
     generated_at: str | None = None,
-) -> dict[str, Any]:
+) -> ReportCardDict:
     """Assemble the full report-card dictionary."""
-    raw_findings: list[dict[str, Any]] = []
+    raw_findings: list[FindingDict] = []
     for cat, payload in category_payloads.items():
         for item in payload.get("findings") or []:
             item_copy = dict(item)
             item_copy.setdefault("category", cat)
             raw_findings.append(sanitize_finding(item_copy))
 
-    findings, prev_block = assign_ids_and_carry_over(raw_findings, previous_report)
-    summaries, verdict = compute_summaries_and_verdict(profile, category_payloads, findings)
+    assigned = assign_ids_and_carry_over(raw_findings, previous_report)
+    summary_res = compute_summaries_and_verdict(profile, category_payloads, assigned.findings)
     git_state = profile.get("gitState") or {}
+    head_sha = git_state.get("headSha")
 
     return {
         "schemaVersion": SCHEMA_VERSION,
         "generatedAt": generated_at or dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "auditedCommitSha": git_state.get("headSha"),
+        "auditedCommitSha": head_sha if isinstance(head_sha, str) else None,
         "worktreeDirty": bool(git_state.get("worktreeDirty", False)),
-        "previousAudit": prev_block,
+        "previousAudit": assigned.previous_audit,
         "projectProfile": profile,
-        "overallVerdict": verdict,
-        "categorySummaries": summaries,
-        "findings": findings,
+        "overallVerdict": summary_res.verdict.value,
+        "categorySummaries": summary_res.summaries,
+        "findings": assigned.findings,
     }
 
 
@@ -569,7 +734,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    profile = json.loads(Path(args.profile).read_text(encoding="utf-8"))
+    profile: dict[str, Any] = json.loads(Path(args.profile).read_text(encoding="utf-8"))
     cat_dir = Path(args.categories_dir)
     if not cat_dir.is_dir():
         print(f"Error: categories directory does not exist: {cat_dir}", file=sys.stderr)
@@ -581,7 +746,7 @@ def main(argv: list[str] | None = None) -> int:
         cat_code = str(data.get("category") or p.stem).upper()
         category_payloads[cat_code] = data
 
-    previous_report = None
+    previous_report: dict[str, Any] | None = None
     if args.previous and Path(args.previous).is_file():
         previous_report = json.loads(Path(args.previous).read_text(encoding="utf-8"))
 

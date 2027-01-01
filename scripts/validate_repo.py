@@ -7,17 +7,58 @@ import argparse
 import json
 import re
 import sys
+from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 SKILL_NAME = "can-i-ship"
 MAX_SKILL_LINES = 500
-VALID_CATEGORIES = {"SEC", "DEP", "GOV", "QUAL", "TEST", "DOCS", "INFRA", "A11Y", "REL"}
-VALID_KINDS = {"skill-repo", "standard-repo", "tool-repo", "reference-doc"}
-VALID_TRUST_TIERS = {"vetted-upstream", "official-spec", "community-reviewed"}
 
-REQUIRED_HEADINGS: dict[str, list[str]] = {
-    "categories": [
+
+class Category(StrEnum):
+    SEC = "SEC"
+    DEP = "DEP"
+    GOV = "GOV"
+    QUAL = "QUAL"
+    TEST = "TEST"
+    DOCS = "DOCS"
+    INFRA = "INFRA"
+    A11Y = "A11Y"
+    REL = "REL"
+
+
+class ReferenceKind(StrEnum):
+    SKILL_REPO = "skill-repo"
+    STANDARD_REPO = "standard-repo"
+    TOOL_REPO = "tool-repo"
+    REFERENCE_DOC = "reference-doc"
+
+
+class TrustTier(StrEnum):
+    VETTED_UPSTREAM = "vetted-upstream"
+    OFFICIAL_SPEC = "official-spec"
+    COMMUNITY_REVIEWED = "community-reviewed"
+
+
+class PackType(StrEnum):
+    CATEGORIES = "categories"
+    LANGUAGES = "languages"
+    FORGES = "forges"
+    STACKS = "stacks"
+
+
+class ParsedFrontmatter(NamedTuple):
+    fields: dict[str, str]
+    body: str
+
+
+# Python 3.11-safe membership sets (direct `str in StrEnum` raises TypeError on 3.11)
+VALID_CATEGORIES: frozenset[str] = frozenset(Category)
+VALID_KINDS: frozenset[str] = frozenset(ReferenceKind)
+VALID_TRUST_TIERS: frozenset[str] = frozenset(TrustTier)
+
+REQUIRED_HEADINGS: dict[PackType, tuple[str, ...]] = {
+    PackType.CATEGORIES: (
         "## Persona & Scope",
         "## Trigger Conditions",
         "## Fixed Finding Groups",
@@ -25,28 +66,28 @@ REQUIRED_HEADINGS: dict[str, list[str]] = {
         "## Verification & Anti-FP Checks",
         "## Manual Checks",
         "## Maturity Calibration",
-    ],
-    "languages": [
+    ),
+    PackType.LANGUAGES: (
         "## Detection Signals",
         "## Tool Matrix",
         "## Version Bounds & Lockfile Rules",
         "## Min/Max Matrix Testing",
         "## Docs-from-Code & Release Channels",
         "## Common Pitfalls",
-    ],
-    "forges": [
+    ),
+    PackType.FORGES: (
         "## Remote Detection",
         "## Branch Protection & Rulesets",
         "## Plan Tier Matrix",
         "## Manual Export Fallback",
         "## Community Health, Docs Pages & Report Issues",
-    ],
-    "stacks": [
+    ),
+    PackType.STACKS: (
         "## Detection Signals",
         "## Misconfiguration Scanners",
         "## Deployment & Rollback Checks",
         "## Operational Hygiene",
-    ],
+    ),
 }
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)")
@@ -57,7 +98,7 @@ HEX_40_RE = re.compile(r"^[0-9a-f]{40}$")
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 
 
-def parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
+def parse_frontmatter(text: str) -> ParsedFrontmatter:
     """Parse simple YAML frontmatter without third-party dependencies."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
@@ -70,15 +111,15 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
     if end_idx is None:
         raise ValueError("Missing closing YAML frontmatter delimiter '---'")
 
-    fm: dict[str, str] = {}
+    fields: dict[str, str] = {}
     for line in lines[1:end_idx]:
         if not line.strip() or line.startswith((" ", "\t", "#")):
             continue
         if ":" in line:
             key, val = line.split(":", 1)
-            fm[key.strip()] = val.strip().strip('"').strip("'")
+            fields[key.strip()] = val.strip().strip('"').strip("'")
     body = "\n".join(lines[end_idx + 1 :])
-    return fm, body
+    return ParsedFrontmatter(fields=fields, body=body)
 
 
 def validate_skill_md(skill_dir: Path, errors: list[str]) -> set[Path]:
@@ -96,12 +137,12 @@ def validate_skill_md(skill_dir: Path, errors: list[str]) -> set[Path]:
         )
 
     try:
-        fm, _ = parse_frontmatter(text)
+        parsed = parse_frontmatter(text)
     except ValueError as exc:
         errors.append(f"SKILL.md frontmatter error: {exc}")
         return set()
 
-    name = fm.get("name", "")
+    name = parsed.fields.get("name", "")
     if name != skill_dir.name:
         errors.append(f"SKILL.md name '{name}' must match parent directory '{skill_dir.name}'")
     if not SLUG_RE.fullmatch(name):
@@ -109,7 +150,7 @@ def validate_skill_md(skill_dir: Path, errors: list[str]) -> set[Path]:
             f"SKILL.md name '{name}' must be 1-64 lowercase alphanumeric/hyphen characters"
         )
 
-    desc = fm.get("description", "")
+    desc = parsed.fields.get("description", "")
     if not (1 <= len(desc) <= 1024):
         errors.append(f"SKILL.md description length must be 1-1024 chars (got {len(desc)})")
 
@@ -133,9 +174,13 @@ def validate_external_references(skill_dir: Path, errors: list[str]) -> None:
         return
 
     try:
-        data: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
+        data: Any = json.loads(manifest_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         errors.append(f"Invalid JSON in {manifest_path}: {exc}")
+        return
+
+    if not isinstance(data, dict):
+        errors.append("external-references.json root must be a JSON object")
         return
 
     if not isinstance(data.get("schemaVersion"), str):
@@ -147,18 +192,20 @@ def validate_external_references(skill_dir: Path, errors: list[str]) -> None:
         return
 
     seen_ids: set[str] = set()
-    required_keys = {
-        "id",
-        "kind",
-        "name",
-        "url",
-        "defaultBranch",
-        "pinnedSha",
-        "pinnedAt",
-        "lastReviewed",
-        "categories",
-        "trustTier",
-    }
+    required_keys = frozenset(
+        {
+            "id",
+            "kind",
+            "name",
+            "url",
+            "defaultBranch",
+            "pinnedSha",
+            "pinnedAt",
+            "lastReviewed",
+            "categories",
+            "trustTier",
+        }
+    )
 
     for idx, entry in enumerate(entries):
         if not isinstance(entry, dict):
@@ -179,9 +226,9 @@ def validate_external_references(skill_dir: Path, errors: list[str]) -> None:
         else:
             seen_ids.add(eid)
 
-        if entry["kind"] not in VALID_KINDS:
+        if not isinstance(entry["kind"], str) or entry["kind"] not in VALID_KINDS:
             errors.append(f"Entry '{eid}' has invalid kind: {entry['kind']!r}")
-        if entry["trustTier"] not in VALID_TRUST_TIERS:
+        if not isinstance(entry["trustTier"], str) or entry["trustTier"] not in VALID_TRUST_TIERS:
             errors.append(f"Entry '{eid}' has invalid trustTier: {entry['trustTier']!r}")
         if not isinstance(entry["url"], str) or not entry["url"].startswith("https://"):
             errors.append(f"Entry '{eid}' url must use https://")
@@ -193,7 +240,11 @@ def validate_external_references(skill_dir: Path, errors: list[str]) -> None:
             ):
                 errors.append(f"Entry '{eid}' {date_field} must be YYYY-MM-DD")
         cats = entry["categories"]
-        if not isinstance(cats, list) or not cats or any(c not in VALID_CATEGORIES for c in cats):
+        if (
+            not isinstance(cats, list)
+            or not cats
+            or any(not isinstance(c, str) or c not in VALID_CATEGORIES for c in cats)
+        ):
             errors.append(f"Entry '{eid}' has invalid categories: {cats!r}")
 
 
@@ -205,7 +256,7 @@ def validate_packs_and_links(skill_dir: Path, skill_links: set[Path], errors: li
         return
 
     for pack_type, req_headings in REQUIRED_HEADINGS.items():
-        pack_dir = refs_dir / pack_type
+        pack_dir = refs_dir / pack_type.value
         if not pack_dir.is_dir():
             errors.append(f"Missing pack directory: {pack_dir}")
             continue
@@ -250,8 +301,8 @@ def validate_schemas(repo_root: Path, errors: list[str]) -> None:
         return
     for schema_file in sorted(schemas_dir.glob("*.json")):
         try:
-            data = json.loads(schema_file.read_text(encoding="utf-8"))
-            if "$schema" not in data or "type" not in data:
+            data: Any = json.loads(schema_file.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or "$schema" not in data or "type" not in data:
                 errors.append(f"Schema {schema_file.name} missing '$schema' or 'type'")
         except json.JSONDecodeError as exc:
             errors.append(f"Invalid JSON in {schema_file}: {exc}")

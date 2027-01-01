@@ -48,6 +48,7 @@ Run the full validation suite before opening a PR:
 ```bash
 python3 scripts/validate_repo.py
 uv run --frozen pytest -v
+uv run --frozen pyrefly check
 actionlint
 uvx ruff check scripts skills/can-i-ship/scripts tests
 uvx ruff format --check scripts skills/can-i-ship/scripts tests

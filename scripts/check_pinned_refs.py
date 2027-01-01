@@ -17,12 +17,59 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import NotRequired, TypedDict
 
 GITHUB_URL_RE = re.compile(r"^https://github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$")
 HEX_40_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+class ManifestEntry(TypedDict):
+    id: str
+    kind: str
+    name: str
+    url: str
+    defaultBranch: str
+    pinnedSha: str
+    pinnedAt: str
+    lastReviewed: str
+    categories: list[str]
+    trustTier: str
+    referencedPaths: NotRequired[list[str]]
+    notes: NotRequired[str]
+
+
+class ExternalReferencesManifest(TypedDict):
+    schemaVersion: str
+    entries: list[ManifestEntry]
+
+
+@dataclass(frozen=True, slots=True)
+class RefUpdate:
+    id: str
+    name: str
+    url: str
+    branch: str
+    old_sha: str
+    new_sha: str
+    compare_url: str
+
+
+@dataclass(frozen=True, slots=True)
+class ArchivedRef:
+    id: str
+    name: str
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
+class CheckResult:
+    updated_manifest: ExternalReferencesManifest
+    updates: tuple[RefUpdate, ...]
+    archived: tuple[ArchivedRef, ...]
+    lookup_errors: tuple[str, ...]
 
 
 def resolve_upstream_sha_github_api(
@@ -113,26 +160,26 @@ def build_compare_url(url: str, old_sha: str, new_sha: str) -> str:
 
 
 def check_manifest(
-    manifest: dict[str, Any],
+    manifest: ExternalReferencesManifest,
     resolver: Callable[[str, str], str | None] = resolve_upstream_sha,
     archive_checker: Callable[[str], bool | None] = check_repo_archived,
     today: str | None = None,
-) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, str]], list[str]]:
-    """Check manifest entries and return (updated_manifest, updates, archived, lookup_errors)."""
+) -> CheckResult:
+    """Check manifest entries and return structured CheckResult."""
     today_str = today or dt.datetime.now(dt.UTC).strftime("%Y-%m-%d")
-    updated = json.loads(json.dumps(manifest))
-    updates: list[dict[str, Any]] = []
-    archived_entries: list[dict[str, str]] = []
+    updated: ExternalReferencesManifest = json.loads(json.dumps(manifest))
+    updates: list[RefUpdate] = []
+    archived_entries: list[ArchivedRef] = []
     lookup_errors: list[str] = []
 
-    for entry in updated.get("entries") or []:
+    for entry in updated["entries"]:
         eid = entry["id"]
         url = entry["url"]
         branch = entry["defaultBranch"]
         old_sha = entry["pinnedSha"]
 
         if archive_checker(url) is True:
-            archived_entries.append({"id": eid, "name": entry["name"], "url": url})
+            archived_entries.append(ArchivedRef(id=eid, name=entry["name"], url=url))
 
         latest = resolver(url, branch)
         if not latest:
@@ -143,23 +190,28 @@ def check_manifest(
             entry["pinnedAt"] = today_str
             # Intentionally DO NOT update entry["lastReviewed"] until human security review!
             updates.append(
-                {
-                    "id": eid,
-                    "name": entry["name"],
-                    "url": url,
-                    "branch": branch,
-                    "oldSha": old_sha,
-                    "newSha": latest,
-                    "compareUrl": build_compare_url(url, old_sha, latest),
-                }
+                RefUpdate(
+                    id=eid,
+                    name=entry["name"],
+                    url=url,
+                    branch=branch,
+                    old_sha=old_sha,
+                    new_sha=latest,
+                    compare_url=build_compare_url(url, old_sha, latest),
+                )
             )
-    return updated, updates, archived_entries, lookup_errors
+    return CheckResult(
+        updated_manifest=updated,
+        updates=tuple(updates),
+        archived=tuple(archived_entries),
+        lookup_errors=tuple(lookup_errors),
+    )
 
 
 def render_pr_body(
-    updates: list[dict[str, Any]],
-    lookup_errors: list[str],
-    archived_entries: list[dict[str, str]] | None = None,
+    updates: Sequence[RefUpdate],
+    lookup_errors: Sequence[str],
+    archived_entries: Sequence[ArchivedRef] = (),
 ) -> str:
     """Render a draft PR description with compare URLs and supply-chain audit checklist."""
     lines = [
@@ -173,15 +225,15 @@ def render_pr_body(
     ]
     for u in updates:
         lines.append(
-            f"| `{u['id']}` ({u['name']}) | `{u['branch']}` | `{u['oldSha'][:10]}` | "
-            f"`{u['newSha'][:10]}` | [Compare diff]({u['compareUrl']}) |"
+            f"| `{u.id}` ({u.name}) | `{u.branch}` | `{u.old_sha[:10]}` | "
+            f"`{u.new_sha[:10]}` | [Compare diff]({u.compare_url}) |"
         )
 
     if archived_entries:
         lines.extend(["", "### Archived Upstream Warnings", ""])
         for item in archived_entries:
             lines.append(
-                f"- **`{item['id']}`** ({item['name']}) at {item['url']} is marked **archived** upstream — evaluate replacing or removing this reference."
+                f"- **`{item.id}`** ({item.name}) at {item.url} is marked **archived** upstream — evaluate replacing or removing this reference."
             )
 
     if lookup_errors:
@@ -227,34 +279,36 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     manifest_path = Path(args.manifest)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    updated, updates, archived_entries, lookup_errors = check_manifest(manifest)
+    manifest: ExternalReferencesManifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    result = check_manifest(manifest)
 
-    for err in lookup_errors:
+    for err in result.lookup_errors:
         print(f"Warning: {err}", file=sys.stderr)
 
-    for item in archived_entries:
+    for item in result.archived:
         print(
-            f"Warning: upstream repository for '{item['id']}' ({item['url']}) is ARCHIVED.",
+            f"Warning: upstream repository for '{item.id}' ({item.url}) is ARCHIVED.",
             file=sys.stderr,
         )
 
-    if not updates:
+    if not result.updates:
         print("All pinned external references are up to date.")
-        if archived_entries and args.check:
+        if result.archived and args.check:
             return 1
-        return 1 if lookup_errors and not args.dry_run else 0
+        return 1 if result.lookup_errors and not args.dry_run else 0
 
-    print(f"Found {len(updates)} upstream update(s):")
-    for u in updates:
-        print(f"  - {u['id']}: {u['oldSha'][:10]} -> {u['newSha'][:10]} ({u['compareUrl']})")
+    print(f"Found {len(result.updates)} upstream update(s):")
+    for u in result.updates:
+        print(f"  - {u.id}: {u.old_sha[:10]} -> {u.new_sha[:10]} ({u.compare_url})")
 
     if args.write and not args.dry_run:
-        manifest_path.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
+        manifest_path.write_text(
+            json.dumps(result.updated_manifest, indent=2) + "\n", encoding="utf-8"
+        )
 
     if args.pr_body_out:
         Path(args.pr_body_out).write_text(
-            render_pr_body(updates, lookup_errors, archived_entries=archived_entries),
+            render_pr_body(result.updates, result.lookup_errors, archived_entries=result.archived),
             encoding="utf-8",
         )
 

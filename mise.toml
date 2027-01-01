@@ -19,10 +19,11 @@ description = "Run unit tests"
 run = "uv run --frozen pytest -v"
 
 [tasks.lint]
-description = "Run Python, Markdown, workflow, and spell checks"
+description = "Run Python, type, Markdown, workflow, and spell checks"
 run = """
 ruff check scripts skills/can-i-ship/scripts tests
 ruff format --check scripts skills/can-i-ship/scripts tests
+uv run --frozen pyrefly check
 rumdl check .
 actionlint
 """

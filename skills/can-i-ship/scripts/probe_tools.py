@@ -15,36 +15,162 @@ import re
 import shutil
 import subprocess
 import sys
+from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple, TypedDict
 
 SCHEMA_VERSION = "1.0.0"
 
-SKIP_DIRS = {
-    ".git",
-    ".hg",
-    ".svn",
-    "node_modules",
-    ".venv",
-    "venv",
-    "__pycache__",
-    "target",
-    "dist",
-    "build",
-    ".next",
-    ".nuxt",
-    ".terraform",
-    ".can-i-ship",
-    ".readiness",
-    "fixtures",
-    "testdata",
-}
+
+class Category(StrEnum):
+    SEC = "SEC"
+    DEP = "DEP"
+    GOV = "GOV"
+    QUAL = "QUAL"
+    TEST = "TEST"
+    DOCS = "DOCS"
+    INFRA = "INFRA"
+    A11Y = "A11Y"
+    REL = "REL"
+
+
+class Forge(StrEnum):
+    GITHUB = "github"
+    GITLAB = "gitlab"
+    GITEA_FORGEJO = "gitea-forgejo"
+    GENERIC_GIT = "generic-git"
+
+
+class AuditMode(StrEnum):
+    FULL = "full"
+    INCREMENTAL = "incremental"
+
+
+class GitCommandResult(NamedTuple):
+    returncode: int
+    stdout: str
+
+
+class UiAndTypes(NamedTuple):
+    has_ui: bool
+    ui_surfaces: list[str]
+    project_types: list[str]
+
+
+class GitState(TypedDict):
+    isGitRepo: bool
+    headSha: str | None
+    branch: str | None
+    worktreeDirty: bool
+    remotes: list[str]
+
+
+class PriorAudit(TypedDict):
+    source: str
+    pathOrUrl: str
+    commitSha: str | None
+    auditedAt: str | None
+    maturityTier: str | None
+    verdict: str | None
+    daysSinceLastAudit: int | None
+    commitsSinceLastAudit: int | None
+    changedFilesSinceLastAudit: list[str]
+
+
+class ToolStatus(TypedDict):
+    installed: bool
+    path: str | None
+    version: str | None
+
+
+class InfraSignals(TypedDict):
+    hasDocker: bool
+    hasTerraformOrOpenTofu: bool
+    hasKubernetesOrHelm: bool
+    hasOtherIaC: bool
+    hasParameterizedIaC: bool
+    hasStagingOrPreviewSignal: bool
+
+
+class MatchedPacks(TypedDict):
+    categories: list[str]
+    languages: list[str]
+    forge: str
+    stacks: list[str]
+
+
+class AiDisclosure(TypedDict):
+    projectLevel: str | None
+    contributorPolicy: str | None
+    trailersDetected: bool
+
+
+class ExecutionPreferences(TypedDict):
+    allowNetworkLookups: bool
+    allowLiveSecretVerification: bool
+    missingToolBehavior: str
+
+
+class ProjectProfile(TypedDict):
+    schemaVersion: str
+    repoPath: str
+    repoName: str
+    gitState: GitState
+    priorAudit: PriorAudit | None
+    projectTypes: list[str]
+    visibility: str | None
+    maturityTier: str | None
+    auditMode: str
+    outputTargets: list[str]
+    languages: list[str]
+    forge: str
+    stacks: list[str]
+    hasUi: bool
+    uiSurfaces: list[str]
+    signals: dict[str, Any]
+    triggeredCategories: list[str]
+    matchedPacks: MatchedPacks
+    aiDisclosure: AiDisclosure
+    executionPreferences: ExecutionPreferences
+    toolAvailability: dict[str, dict[str, ToolStatus]]
+    reportDirGitignored: bool
+
+
+SKIP_DIRS = frozenset(
+    {
+        ".git",
+        ".hg",
+        ".svn",
+        "node_modules",
+        ".venv",
+        "venv",
+        "__pycache__",
+        "target",
+        "dist",
+        "build",
+        ".next",
+        ".nuxt",
+        ".terraform",
+        ".can-i-ship",
+        ".readiness",
+        "fixtures",
+        "testdata",
+    }
+)
 
 META_COMMENT_RE = re.compile(r"<!--\s*can-i-ship:meta\s+(\{.*?\})\s*-->")
 
-TOOLS_BY_CATEGORY: dict[str, list[str]] = {
-    "SEC": ["gitleaks", "trufflehog", "semgrep", "ast-grep", "bandit", "gosec", "cargo-geiger"],
-    "DEP": [
+TOOLS_BY_CATEGORY: dict[Category, tuple[str, ...]] = {
+    Category.SEC: (
+        "gitleaks",
+        "trufflehog",
+        "semgrep",
+        "ast-grep",
+        "bandit",
+        "gosec",
+        "cargo-geiger",
+    ),
+    Category.DEP: (
         "osv-scanner",
         "trivy",
         "syft",
@@ -61,9 +187,9 @@ TOOLS_BY_CATEGORY: dict[str, list[str]] = {
         "cargo-machete",
         "knip",
         "license-checker",
-    ],
-    "GOV": ["gh", "glab", "fj", "gt", "tea", "alex", "woke"],
-    "QUAL": [
+    ),
+    Category.GOV: ("gh", "glab", "fj", "gt", "tea", "alex", "woke"),
+    Category.QUAL: (
         "zizmor",
         "actionlint",
         "mise",
@@ -72,6 +198,7 @@ TOOLS_BY_CATEGORY: dict[str, list[str]] = {
         "lefthook",
         "hk",
         "ruff",
+        "pyrefly",
         "basedpyright",
         "mypy",
         "ty",
@@ -83,12 +210,21 @@ TOOLS_BY_CATEGORY: dict[str, list[str]] = {
         "eslint",
         "prettier",
         "tsc",
-    ],
-    "TEST": ["pytest", "nox", "tox", "hatch", "uv", "go", "cargo", "vitest", "node", "bun"],
-    "DOCS": ["lychee", "rumdl", "typos", "cspell", "mkdocs", "sphinx-build", "mdbook"],
-    "INFRA": ["trivy", "checkov", "hadolint", "tofu", "terraform", "docker", "helm", "kubectl"],
-    "A11Y": ["pa11y", "pa11y-ci", "axe", "lhci", "playwright"],
-    "REL": [
+    ),
+    Category.TEST: ("pytest", "nox", "tox", "hatch", "uv", "go", "cargo", "vitest", "node", "bun"),
+    Category.DOCS: ("lychee", "rumdl", "typos", "cspell", "mkdocs", "sphinx-build", "mdbook"),
+    Category.INFRA: (
+        "trivy",
+        "checkov",
+        "hadolint",
+        "tofu",
+        "terraform",
+        "docker",
+        "helm",
+        "kubectl",
+    ),
+    Category.A11Y: ("pa11y", "pa11y-ci", "axe", "lhci", "playwright"),
+    Category.REL: (
         "cosign",
         "goreleaser",
         "cargo-dist",
@@ -96,13 +232,20 @@ TOOLS_BY_CATEGORY: dict[str, list[str]] = {
         "git-cliff",
         "release-please",
         "semantic-release",
-    ],
+    ),
 }
 
-ALWAYS_CATEGORIES = ["SEC", "DEP", "GOV", "QUAL", "TEST", "DOCS"]
+ALWAYS_CATEGORIES: tuple[Category, ...] = (
+    Category.SEC,
+    Category.DEP,
+    Category.GOV,
+    Category.QUAL,
+    Category.TEST,
+    Category.DOCS,
+)
 
 
-def run_git(repo: Path, args: list[str], timeout: float = 5.0) -> tuple[int, str]:
+def run_git(repo: Path, args: list[str], timeout: float = 5.0) -> GitCommandResult:
     """Run a read-only git command safely."""
     try:
         proc = subprocess.run(
@@ -112,9 +255,9 @@ def run_git(repo: Path, args: list[str], timeout: float = 5.0) -> tuple[int, str
             timeout=timeout,
             check=False,
         )
-        return proc.returncode, proc.stdout.strip()
+        return GitCommandResult(returncode=proc.returncode, stdout=proc.stdout.strip())
     except (OSError, subprocess.SubprocessError):
-        return 1, ""
+        return GitCommandResult(returncode=1, stdout="")
 
 
 def walk_repo_files(repo: Path, max_depth: int = 4) -> list[str]:
@@ -134,10 +277,10 @@ def walk_repo_files(repo: Path, max_depth: int = 4) -> list[str]:
     return results
 
 
-def detect_git_state(repo: Path) -> dict[str, Any]:
+def detect_git_state(repo: Path) -> GitState:
     """Capture read-only git HEAD, branch, dirty status, and remotes."""
-    rc, inside = run_git(repo, ["rev-parse", "--is-inside-work-tree"])
-    if rc != 0 or inside != "true":
+    inside_res = run_git(repo, ["rev-parse", "--is-inside-work-tree"])
+    if inside_res.returncode != 0 or inside_res.stdout != "true":
         return {
             "isGitRepo": False,
             "headSha": None,
@@ -146,20 +289,21 @@ def detect_git_state(repo: Path) -> dict[str, Any]:
             "remotes": [],
         }
 
-    rc_head, head_sha = run_git(repo, ["rev-parse", "HEAD"])
-    if rc_head != 0 or not re.fullmatch(r"[0-9a-f]{40}", head_sha):
-        head_sha_val: str | None = None
-    else:
-        head_sha_val = head_sha
+    head_res = run_git(repo, ["rev-parse", "HEAD"])
+    head_sha_val: str | None = (
+        head_res.stdout
+        if head_res.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", head_res.stdout)
+        else None
+    )
 
-    rc_branch, branch = run_git(repo, ["branch", "--show-current"])
-    rc_status, status_out = run_git(repo, ["status", "--porcelain"])
-    rc_rem, rem_out = run_git(repo, ["remote", "-v"])
+    branch_res = run_git(repo, ["branch", "--show-current"])
+    status_res = run_git(repo, ["status", "--porcelain"])
+    rem_res = run_git(repo, ["remote", "-v"])
 
     remotes: list[str] = []
-    if rc_rem == 0 and rem_out:
+    if rem_res.returncode == 0 and rem_res.stdout:
         seen: set[str] = set()
-        for line in rem_out.splitlines():
+        for line in rem_res.stdout.splitlines():
             parts = line.split()
             if len(parts) >= 2 and parts[1] not in seen:
                 seen.add(parts[1])
@@ -168,29 +312,29 @@ def detect_git_state(repo: Path) -> dict[str, Any]:
     return {
         "isGitRepo": True,
         "headSha": head_sha_val,
-        "branch": branch if rc_branch == 0 and branch else None,
-        "worktreeDirty": rc_status == 0 and bool(status_out),
+        "branch": branch_res.stdout if branch_res.returncode == 0 and branch_res.stdout else None,
+        "worktreeDirty": status_res.returncode == 0 and bool(status_res.stdout),
         "remotes": remotes,
     }
 
 
-def detect_forge(remotes: list[str], files: list[str]) -> str:
+def detect_forge(remotes: list[str], files: list[str]) -> Forge:
     """Identify forge from git remotes or forge config directories."""
     joined = " ".join(remotes).lower()
     if "github.com" in joined or ".ghe.com" in joined:
-        return "github"
+        return Forge.GITHUB
     if "gitlab.com" in joined or "gitlab" in joined:
-        return "gitlab"
+        return Forge.GITLAB
     if "codeberg.org" in joined or "gitea" in joined or "forgejo" in joined:
-        return "gitea-forgejo"
+        return Forge.GITEA_FORGEJO
 
     if any(f.startswith(".github/") for f in files):
-        return "github"
+        return Forge.GITHUB
     if any(f == ".gitlab-ci.yml" or f.startswith(".gitlab/") for f in files):
-        return "gitlab"
+        return Forge.GITLAB
     if any(f.startswith(".gitea/") or f.startswith(".forgejo/") for f in files):
-        return "gitea-forgejo"
-    return "generic-git"
+        return Forge.GITEA_FORGEJO
+    return Forge.GENERIC_GIT
 
 
 def detect_languages(files: list[str]) -> list[str]:
@@ -225,7 +369,7 @@ def detect_languages(files: list[str]) -> list[str]:
     return langs
 
 
-def detect_stacks(files: list[str]) -> tuple[list[str], dict[str, bool]]:
+def detect_stacks(files: list[str]) -> tuple[list[str], InfraSignals]:
     """Detect starter IaC/container stacks and multi-environment parameterization signals."""
     stacks: list[str] = []
     basenames = [Path(f).name for f in files]
@@ -267,7 +411,7 @@ def detect_stacks(files: list[str]) -> tuple[list[str], dict[str, bool]]:
         for f in files
     )
 
-    infra_signals = {
+    infra_signals: InfraSignals = {
         "hasDocker": has_docker,
         "hasTerraformOrOpenTofu": has_tf,
         "hasKubernetesOrHelm": has_k8s_or_helm,
@@ -283,10 +427,9 @@ def detect_stacks(files: list[str]) -> tuple[list[str], dict[str, bool]]:
     return stacks, infra_signals
 
 
-def detect_ui_and_types(
-    repo: Path, files: list[str], langs: list[str]
-) -> tuple[bool, list[str], list[str]]:
+def detect_ui_and_types(repo: Path, files: list[str], langs: list[str]) -> UiAndTypes:
     """Infer UI surfaces and likely project types from repository files."""
+    del langs  # reserved for future language-specific heuristics
     ui_surfaces: list[str] = []
     project_types: list[str] = []
     file_set = set(files)
@@ -298,13 +441,17 @@ def detect_ui_and_types(
     pkg_path = repo / "package.json"
     if pkg_path.is_file():
         try:
-            pkg_data = json.loads(pkg_path.read_text(encoding="utf-8"))
+            loaded = json.loads(pkg_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                pkg_data = loaded
         except (OSError, json.JSONDecodeError):
             pkg_data = {}
 
-    deps = {
-        **(pkg_data.get("dependencies") or {}),
-        **(pkg_data.get("devDependencies") or {}),
+    raw_deps = pkg_data.get("dependencies")
+    raw_dev_deps = pkg_data.get("devDependencies")
+    deps: dict[str, Any] = {
+        **(raw_deps if isinstance(raw_deps, dict) else {}),
+        **(raw_dev_deps if isinstance(raw_dev_deps, dict) else {}),
     }
     web_deps = {
         "react",
@@ -369,7 +516,7 @@ def detect_ui_and_types(
     # Deduplicate preserving order
     dedup_ui = list(dict.fromkeys(ui_surfaces))
     dedup_types = list(dict.fromkeys(project_types))
-    return bool(dedup_ui), dedup_ui, dedup_types
+    return UiAndTypes(has_ui=bool(dedup_ui), ui_surfaces=dedup_ui, project_types=dedup_types)
 
 
 def detect_signals(repo: Path, files: list[str], is_git: bool) -> dict[str, Any]:
@@ -380,16 +527,20 @@ def detect_signals(repo: Path, files: list[str], is_git: bool) -> dict[str, Any]
     # Check AI trailers in recent git log (read-only)
     ai_trailers = False
     if is_git:
-        rc, log_out = run_git(repo, ["log", "-n", "50", "--format=%B"])
-        if rc == 0 and re.search(
-            r"^(Co-authored-by|Assisted-by|Generated-by):", log_out, re.IGNORECASE | re.MULTILINE
+        log_res = run_git(repo, ["log", "-n", "50", "--format=%B"])
+        if log_res.returncode == 0 and re.search(
+            r"^(Co-authored-by|Assisted-by|Generated-by):",
+            log_res.stdout,
+            re.IGNORECASE | re.MULTILINE,
         ):
             ai_trailers = True
 
     has_prerelease_tags = False
     if is_git:
-        rc, tags_out = run_git(repo, ["tag", "-l"])
-        if rc == 0 and re.search(r"-(alpha|beta|rc)\b", tags_out, re.IGNORECASE):
+        tags_res = run_git(repo, ["tag", "-l"])
+        if tags_res.returncode == 0 and re.search(
+            r"-(alpha|beta|rc)\b", tags_res.stdout, re.IGNORECASE
+        ):
             has_prerelease_tags = True
 
     return {
@@ -455,30 +606,41 @@ def detect_signals(repo: Path, files: list[str], is_git: bool) -> dict[str, Any]
     }
 
 
-def detect_prior_audit(repo: Path, git_state: dict[str, Any]) -> dict[str, Any] | None:
+def _optional_str(value: Any) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def detect_prior_audit(repo: Path, git_state: GitState) -> PriorAudit | None:
     """Detect prior local report card and compute git diff since last audited SHA."""
     json_path = repo / ".can-i-ship" / "report-card.json"
-    md_candidates = [
+    md_candidates = (
         repo / ".can-i-ship" / "report-card.md",
         repo / "can-i-ship-report.md",
-    ]
+    )
 
-    prior: dict[str, Any] | None = None
+    source: str | None = None
+    path_or_url = ""
+    commit_sha: str | None = None
+    audited_at: str | None = None
+    maturity_tier: str | None = None
+    verdict: str | None = None
+
     if json_path.is_file():
         try:
             data = json.loads(json_path.read_text(encoding="utf-8"))
-            prior = {
-                "source": "local-json",
-                "pathOrUrl": json_path.relative_to(repo).as_posix(),
-                "commitSha": data.get("auditedCommitSha"),
-                "auditedAt": data.get("generatedAt"),
-                "maturityTier": (data.get("projectProfile") or {}).get("maturityTier"),
-                "verdict": data.get("overallVerdict"),
-            }
+            if isinstance(data, dict):
+                source = "local-json"
+                path_or_url = json_path.relative_to(repo).as_posix()
+                commit_sha = _optional_str(data.get("auditedCommitSha"))
+                audited_at = _optional_str(data.get("generatedAt"))
+                raw_profile = data.get("projectProfile")
+                if isinstance(raw_profile, dict):
+                    maturity_tier = _optional_str(raw_profile.get("maturityTier"))
+                verdict = _optional_str(data.get("overallVerdict"))
         except (OSError, json.JSONDecodeError):
-            prior = None
+            source = None
 
-    if prior is None:
+    if source is None:
         for md_path in md_candidates:
             if not md_path.is_file():
                 continue
@@ -490,25 +652,23 @@ def detect_prior_audit(repo: Path, git_state: dict[str, Any]) -> dict[str, Any] 
             if match:
                 try:
                     meta = json.loads(match.group(1))
-                    prior = {
-                        "source": "local-markdown",
-                        "pathOrUrl": md_path.relative_to(repo).as_posix(),
-                        "commitSha": meta.get("commitSha"),
-                        "auditedAt": meta.get("auditedAt"),
-                        "maturityTier": meta.get("maturityTier"),
-                        "verdict": meta.get("verdict"),
-                    }
-                    break
+                    if isinstance(meta, dict):
+                        source = "local-markdown"
+                        path_or_url = md_path.relative_to(repo).as_posix()
+                        commit_sha = _optional_str(meta.get("commitSha"))
+                        audited_at = _optional_str(meta.get("auditedAt"))
+                        maturity_tier = _optional_str(meta.get("maturityTier"))
+                        verdict = _optional_str(meta.get("verdict"))
+                        break
                 except json.JSONDecodeError:
                     continue
 
-    if prior is None:
+    if source is None:
         return None
 
     # Compute elapsed days if auditedAt is valid ISO-8601
     days_elapsed: int | None = None
-    audited_at = prior.get("auditedAt")
-    if isinstance(audited_at, str) and audited_at:
+    if audited_at:
         try:
             parsed = dt.datetime.fromisoformat(audited_at.replace("Z", "+00:00"))
             now = dt.datetime.now(dt.UTC)
@@ -517,53 +677,56 @@ def detect_prior_audit(repo: Path, git_state: dict[str, Any]) -> dict[str, Any] 
             days_elapsed = max(0, (now - parsed).days)
         except ValueError:
             days_elapsed = None
-    prior["daysSinceLastAudit"] = days_elapsed
 
     # Compute git delta since lastSha
     commits_since: int | None = None
     changed_files: list[str] = []
-    last_sha = prior.get("commitSha")
     if (
-        git_state.get("isGitRepo")
-        and isinstance(last_sha, str)
-        and re.fullmatch(r"[0-9a-f]{40}", last_sha)
-        and git_state.get("headSha")
+        git_state["isGitRepo"]
+        and commit_sha is not None
+        and re.fullmatch(r"[0-9a-f]{40}", commit_sha)
+        and git_state["headSha"]
     ):
-        rc_cnt, cnt_out = run_git(repo, ["rev-list", "--count", f"{last_sha}..HEAD"])
-        if rc_cnt == 0 and cnt_out.isdigit():
-            commits_since = int(cnt_out)
-        rc_diff, diff_out = run_git(repo, ["diff", "--name-only", f"{last_sha}..HEAD"])
-        if rc_diff == 0 and diff_out:
-            changed_files = [line.strip() for line in diff_out.splitlines() if line.strip()]
+        cnt_res = run_git(repo, ["rev-list", "--count", f"{commit_sha}..HEAD"])
+        if cnt_res.returncode == 0 and cnt_res.stdout.isdigit():
+            commits_since = int(cnt_res.stdout)
+        diff_res = run_git(repo, ["diff", "--name-only", f"{commit_sha}..HEAD"])
+        if diff_res.returncode == 0 and diff_res.stdout:
+            changed_files = [line.strip() for line in diff_res.stdout.splitlines() if line.strip()]
 
-    prior["commitsSinceLastAudit"] = commits_since
-    prior["changedFilesSinceLastAudit"] = changed_files
-    return prior
+    return {
+        "source": source,
+        "pathOrUrl": path_or_url,
+        "commitSha": commit_sha,
+        "auditedAt": audited_at,
+        "maturityTier": maturity_tier,
+        "verdict": verdict,
+        "daysSinceLastAudit": days_elapsed,
+        "commitsSinceLastAudit": commits_since,
+        "changedFilesSinceLastAudit": changed_files,
+    }
 
 
 def check_report_dir_gitignored(repo: Path, is_git: bool) -> bool:
     """Return True if .can-i-ship/ is ignored by git (read-only check)."""
     if not is_git:
         return False
-    rc, _ = run_git(repo, ["check-ignore", "-q", ".can-i-ship/"])
-    return rc == 0
+    res = run_git(repo, ["check-ignore", "-q", ".can-i-ship/"])
+    return res.returncode == 0
 
 
-def probe_tools(include_versions: bool = False) -> dict[str, dict[str, dict[str, Any]]]:
+def probe_tools(include_versions: bool = False) -> dict[str, dict[str, ToolStatus]]:
     """Probe PATH for local CLI tools grouped by category without mutating anything."""
-    cache: dict[str, dict[str, Any]] = {}
-    availability: dict[str, dict[str, dict[str, Any]]] = {}
+    cache: dict[str, ToolStatus] = {}
+    availability: dict[str, dict[str, ToolStatus]] = {}
 
     for cat, tools in TOOLS_BY_CATEGORY.items():
-        availability[cat] = {}
+        cat_key = cat.value
+        availability[cat_key] = {}
         for tool in tools:
             if tool not in cache:
                 found = shutil.which(tool)
-                entry: dict[str, Any] = {
-                    "installed": found is not None,
-                    "path": found,
-                    "version": None,
-                }
+                version: str | None = None
                 if found and include_versions:
                     try:
                         proc = subprocess.run(
@@ -575,41 +738,45 @@ def probe_tools(include_versions: bool = False) -> dict[str, dict[str, dict[str,
                         )
                         first_line = (proc.stdout or proc.stderr).strip().splitlines()
                         if first_line:
-                            entry["version"] = first_line[0][:120]
+                            version = first_line[0][:120]
                     except (OSError, subprocess.SubprocessError):
-                        entry["version"] = None
-                cache[tool] = entry
-            availability[cat][tool] = cache[tool]
+                        version = None
+                cache[tool] = {
+                    "installed": found is not None,
+                    "path": found,
+                    "version": version,
+                }
+            availability[cat_key][tool] = cache[tool]
     return availability
 
 
 def compute_triggered_categories(
     project_types: list[str],
     stacks: list[str],
-    infra_signals: dict[str, bool],
+    infra_signals: InfraSignals,
     has_ui: bool,
 ) -> list[str]:
     """Recommend triggered categories based on discovered repository shape."""
-    triggered = list(ALWAYS_CATEGORIES)
+    triggered: list[str] = [c.value for c in ALWAYS_CATEGORIES]
 
     if (
         stacks
-        or infra_signals.get("hasKubernetesOrHelm")
-        or infra_signals.get("hasOtherIaC")
+        or infra_signals["hasKubernetesOrHelm"]
+        or infra_signals["hasOtherIaC"]
         or any(t in project_types for t in ("web-app", "api-service"))
     ):
-        triggered.append("INFRA")
+        triggered.append(Category.INFRA.value)
 
     if has_ui:
-        triggered.append("A11Y")
+        triggered.append(Category.A11Y.value)
 
     if any(t in project_types for t in ("library", "cli", "desktop-app", "mobile-app")):
-        triggered.append("REL")
+        triggered.append(Category.REL.value)
 
     return triggered
 
 
-def discover_repo(repo_path: Path, include_versions: bool = False) -> dict[str, Any]:
+def discover_repo(repo_path: Path, include_versions: bool = False) -> ProjectProfile:
     """Run full Phase 0 discovery on target repository."""
     repo = repo_path.resolve()
     files = walk_repo_files(repo)
@@ -617,12 +784,14 @@ def discover_repo(repo_path: Path, include_versions: bool = False) -> dict[str, 
     forge = detect_forge(git_state["remotes"], files)
     languages = detect_languages(files)
     stacks, infra_signals = detect_stacks(files)
-    has_ui, ui_surfaces, project_types = detect_ui_and_types(repo, files, languages)
+    ui_types = detect_ui_and_types(repo, files, languages)
     signals = detect_signals(repo, files, git_state["isGitRepo"])
     signals["infra"] = infra_signals
     prior_audit = detect_prior_audit(repo, git_state)
     report_ignored = check_report_dir_gitignored(repo, git_state["isGitRepo"])
-    triggered = compute_triggered_categories(project_types, stacks, infra_signals, has_ui)
+    triggered = compute_triggered_categories(
+        ui_types.project_types, stacks, infra_signals, ui_types.has_ui
+    )
 
     return {
         "schemaVersion": SCHEMA_VERSION,
@@ -630,22 +799,22 @@ def discover_repo(repo_path: Path, include_versions: bool = False) -> dict[str, 
         "repoName": repo.name,
         "gitState": git_state,
         "priorAudit": prior_audit,
-        "projectTypes": project_types,
+        "projectTypes": ui_types.project_types,
         "visibility": None,
-        "maturityTier": prior_audit.get("maturityTier") if prior_audit else None,
-        "auditMode": "incremental" if prior_audit else "full",
+        "maturityTier": prior_audit["maturityTier"] if prior_audit else None,
+        "auditMode": (AuditMode.INCREMENTAL if prior_audit else AuditMode.FULL).value,
         "outputTargets": ["local"],
         "languages": languages,
-        "forge": forge,
+        "forge": forge.value,
         "stacks": stacks,
-        "hasUi": has_ui,
-        "uiSurfaces": ui_surfaces,
+        "hasUi": ui_types.has_ui,
+        "uiSurfaces": ui_types.ui_surfaces,
         "signals": signals,
         "triggeredCategories": triggered,
         "matchedPacks": {
             "categories": [f"references/categories/{c.lower()}.md" for c in triggered],
             "languages": [f"references/languages/{lang}.md" for lang in languages],
-            "forge": f"references/forges/{forge}.md",
+            "forge": f"references/forges/{forge.value}.md",
             "stacks": [f"references/stacks/{stack}.md" for stack in stacks],
         },
         "aiDisclosure": {
