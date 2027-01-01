@@ -9,6 +9,8 @@ An open-source **Release-Readiness Evaluator** built on the [Agent Skills Open S
 
 `can-i-ship` is an agentic skill that evaluates whether your software project is ready to ship, grading across multiple axes including security, dependencies, governance, automation, testing, accessibility, and documentation. It discovers your project's shape, asks only what cannot be inferred, dispatches domain-scoped read-only audit agents (in parallel where supported, with a clean sequential fallback), and produces a **Release-Readiness Report Card** with deterministic finding IDs and commit-SHA anchoring for incremental re-audits.
 
+> **Not a PR or code-review skill:** `can-i-ship` evaluates *release-readiness posture*—not day-to-day code review. It does not check business-logic bugs, code correctness, architecture style, or feature completeness; use dedicated code-review workflows and tests for those.
+
 ## How It Works
 
 ```text

@@ -1,6 +1,6 @@
 ---
 name: can-i-ship
-description: Evaluate whether a software repository is ready for release. Runs a read-only discovery pass, adaptive user intake, domain-scoped category audits (security, dependencies, governance, code quality, testing, docs, infra, accessibility, release), and synthesizes a Release-Readiness Report Card with deterministic finding IDs, commit-SHA anchoring, and incremental delta re-audits. Use whenever a user asks if a project is ready to ship, release, open-source, or deploy, or asks for a release-readiness audit.
+description: Evaluate whether a software repository is ready for release. Runs a read-only discovery pass, adaptive user intake, domain-scoped category audits (security, dependencies, governance, code quality, testing, docs, infra, accessibility, release), and synthesizes a Release-Readiness Report Card with deterministic finding IDs, commit-SHA anchoring, and incremental delta re-audits. Use when a user asks if a project is ready to ship, release, open-source, or deploy; do NOT use for routine PR/code reviews, business-logic bug hunting, or feature-completeness checks.
 license: Apache-2.0
 compatibility: Agent-agnostic (Agent Skills spec). Strictly read-only during auditing. Helper scripts use Python 3.11+ stdlib only (zero third-party dependencies); manual fallback works if Python is unavailable.
 metadata:
@@ -11,6 +11,8 @@ metadata:
 # `can-i-ship` — Release-Readiness Router
 
 Evaluate whether a target repository is ready to release using a strict 4-phase, read-only workflow. Act as a **router**, not a static encyclopedia: defer to official deterministic tools and living standards rather than guessing.
+
+> **Scope boundary:** `can-i-ship` is **not** a PR or general code-review skill. It audits release-readiness posture (security, supply chain, governance, CI/hooks, testing posture, docs, infra, accessibility, distribution)—not business-logic correctness, feature completeness, or line-by-line code design.
 
 ## Non-Negotiable Safety & Honesty Rules
 
