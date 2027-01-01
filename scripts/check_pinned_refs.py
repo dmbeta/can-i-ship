@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Check pinned external-references.json commit SHAs against upstream Git HEADs.
+
+Zero third-party dependencies (Python 3.10+ standard library only).
+Intentionally updates ONLY `pinnedSha` and `pinnedAt` (leaving `lastReviewed`
+unchanged) so human reviewers must audit upstream diffs before merging draft PRs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+GITHUB_URL_RE = re.compile(r"^https://github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$")
+HEX_40_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def resolve_upstream_sha_github_api(
+    owner: str, repo: str, branch: str, token: str | None
+) -> str | None:
+    """Resolve branch HEAD SHA via GitHub REST API."""
+    url = f"https://api.github.com/repos/{owner}/{repo}/commits/{branch}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "can-i-ship-ref-checker",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+            sha = payload.get("sha")
+            if isinstance(sha, str) and HEX_40_RE.fullmatch(sha):
+                return sha
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+        return None
+    return None
+
+
+def resolve_upstream_sha_git(url: str, branch: str) -> str | None:
+    """Resolve branch HEAD SHA via git ls-remote."""
+    git_url = url if url.endswith(".git") else f"{url.rstrip('/')}.git"
+    try:
+        proc = subprocess.run(
+            ["git", "ls-remote", git_url, f"refs/heads/{branch}"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            sha = proc.stdout.strip().split()[0]
+            if HEX_40_RE.fullmatch(sha):
+                return sha
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None
+
+
+def resolve_upstream_sha(url: str, branch: str) -> str | None:
+    """Resolve upstream HEAD SHA via GitHub API (if GitHub) with git ls-remote fallback."""
+    match = GITHUB_URL_RE.match(url)
+    if match:
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        sha = resolve_upstream_sha_github_api(match.group(1), match.group(2), branch, token)
+        if sha:
+            return sha
+    return resolve_upstream_sha_git(url, branch)
+
+
+def build_compare_url(url: str, old_sha: str, new_sha: str) -> str:
+    """Build a clickable upstream compare URL when hosted on GitHub."""
+    match = GITHUB_URL_RE.match(url)
+    if match:
+        return f"https://github.com/{match.group(1)}/{match.group(2)}/compare/{old_sha}...{new_sha}"
+    return url
+
+
+def check_manifest(
+    manifest: dict[str, Any],
+    resolver: Callable[[str, str], str | None] = resolve_upstream_sha,
+    today: str | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
+    """Check all entries in manifest and return (updated_manifest, updates, lookup_errors)."""
+    today_str = today or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+    updated = json.loads(json.dumps(manifest))
+    updates: list[dict[str, Any]] = []
+    lookup_errors: list[str] = []
+
+    for entry in updated.get("entries") or []:
+        eid = entry["id"]
+        url = entry["url"]
+        branch = entry["defaultBranch"]
+        old_sha = entry["pinnedSha"]
+        latest = resolver(url, branch)
+        if not latest:
+            lookup_errors.append(f"Failed to resolve upstream HEAD for {eid} ({url} @ {branch})")
+            continue
+        if latest != old_sha:
+            entry["pinnedSha"] = latest
+            entry["pinnedAt"] = today_str
+            # Intentionally DO NOT update entry["lastReviewed"] until human security review!
+            updates.append(
+                {
+                    "id": eid,
+                    "name": entry["name"],
+                    "url": url,
+                    "branch": branch,
+                    "oldSha": old_sha,
+                    "newSha": latest,
+                    "compareUrl": build_compare_url(url, old_sha, latest),
+                }
+            )
+    return updated, updates, lookup_errors
+
+
+def render_pr_body(updates: list[dict[str, Any]], lookup_errors: list[str]) -> str:
+    """Render a draft PR description with compare URLs and supply-chain audit checklist."""
+    lines = [
+        "## Pinned External Reference Updates (Draft — Security Review Required)",
+        "",
+        "This automated draft PR updates pinned commit SHAs in `skills/can-i-ship/references/external-references.json`.",
+        "`lastReviewed` has been **intentionally left unchanged** so a maintainer must audit every upstream diff before marking this PR Ready for Review.",
+        "",
+        "| Entry | Branch | Old SHA | New SHA | Upstream Diff |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for u in updates:
+        lines.append(
+            f"| `{u['id']}` ({u['name']}) | `{u['branch']}` | `{u['oldSha'][:10]}` | "
+            f"`{u['newSha'][:10]}` | [Compare diff]({u['compareUrl']}) |"
+        )
+
+    if lookup_errors:
+        lines.extend(["", "### Lookup Warnings", ""])
+        for err in lookup_errors:
+            lines.append(f"- {err}")
+
+    lines.extend(
+        [
+            "",
+            "### Mandatory Supply-Chain Review Checklist",
+            "",
+            "- [ ] Inspected every linked upstream compare diff above",
+            "- [ ] Verified no prompt-injection instructions, malicious hooks, or unexpected scripts were introduced",
+            "- [ ] Verified no credential-exfiltration or unintended write behaviors were added",
+            "- [ ] Verified `referencedPaths` still exist upstream",
+            "- [ ] Updated `lastReviewed` in `external-references.json` for each audited entry",
+            "- [ ] `python3 scripts/validate_repo.py` passes",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Check and optionally update SHA-pinned external references."
+    )
+    parser.add_argument(
+        "--manifest",
+        default="skills/can-i-ship/references/external-references.json",
+        help="Path to external-references.json",
+    )
+    parser.add_argument("--write", action="store_true", help="Write updated SHAs back to manifest")
+    parser.add_argument("--dry-run", action="store_true", help="Check upstream without writing")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Exit non-zero if any pinned SHA is out of date",
+    )
+    parser.add_argument("--pr-body-out", default=None, help="Write Markdown PR body to this path")
+    args = parser.parse_args(argv)
+
+    manifest_path = Path(args.manifest)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    updated, updates, lookup_errors = check_manifest(manifest)
+
+    for err in lookup_errors:
+        print(f"Warning: {err}", file=sys.stderr)
+
+    if not updates:
+        print("All pinned external references are up to date.")
+        return 1 if lookup_errors and not args.dry_run else 0
+
+    print(f"Found {len(updates)} upstream update(s):")
+    for u in updates:
+        print(f"  - {u['id']}: {u['oldSha'][:10]} -> {u['newSha'][:10]} ({u['compareUrl']})")
+
+    if args.write and not args.dry_run:
+        manifest_path.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
+
+    if args.pr_body_out:
+        Path(args.pr_body_out).write_text(render_pr_body(updates, lookup_errors), encoding="utf-8")
+
+    if args.check:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

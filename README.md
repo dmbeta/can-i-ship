@@ -1,0 +1,98 @@
+# `can-i-ship`
+
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Agent Skills Spec](https://img.shields.io/badge/Agent%20Skills-agentskills.io-2ea44f)](https://agentskills.io/specification)
+
+An open-source, agent-agnostic **Release-Readiness Router** built on the [Agent Skills Open Specification](https://agentskills.io/specification).
+
+`can-i-ship` evaluates whether a software project is ready to ship—without bloating your agent's context window or duplicating rapidly changing vulnerability lists. It discovers your project's shape, asks only what cannot be inferred, dispatches domain-scoped read-only auditors (in parallel where supported, with clean sequential fallback), and produces an actionable **Release-Readiness Report Card** with deterministic finding IDs and commit-SHA anchoring for incremental re-audits.
+
+## How It Works
+
+```text
+Phase 0: Discovery & Prior-Run Check
+   │  Runs read-only scripts/probe_tools.py to detect languages, forge, stacks,
+   │  UI surfaces, installed local CLIs, and any prior report commit SHA.
+   ▼
+Phase 1: Adaptive User Intake
+   │  Asks ONLY what cannot be inferred (visibility, maturity tier, delta vs.
+   │  full re-audit, output persistence target, AI disclosure, opt-ins).
+   ▼
+Phase 2: Read-Only Category Audits (Parallel subagents -> Sequential fallback)
+   │  Dispatches 1 focused auditor per triggered category (SEC, DEP, GOV, QUAL,
+   │  TEST, DOCS, INFRA, A11Y, REL). Runs official CLIs first -> living
+   │  standards -> pinned skills -> guide checks, verifying findings against code.
+   ▼
+Phase 3: Report Card Synthesis, Persistence & Handoff
+      Assigns deterministic IDs + fingerprints + commit-SHA metadata anchor.
+      Writes local gitignored .can-i-ship/report-card.{md,json} (default) and
+      optional forge-agnostic Readiness Report Card issue (with public-repo
+      SEC redaction gate). Annotate items and hand off approved fixes.
+```
+
+## Core Principles
+
+- **Router, not an encyclopedia:** Defers in strict priority order to (1) official deterministic CLIs, (2) living authoritative standards (OWASP Top 10:2025, ASVS 5.0, WCAG 2.2 AA, OpenSSF Scorecard, SLSA), (3) SHA-pinned vetted external skills, and (4) this repository's glue guidelines.
+- **Zero vendor lock-in:** Agent-agnostic (`SKILL.md` spec), forge-agnostic (GitHub, GitLab, Gitea/Forgejo, generic Git), language-agnostic (pluggable starter packs for Python, Go, Rust, JS/TS), cloud/IaC-agnostic, and visibility/plan-tier aware.
+- **Safe & honest by default:** Strictly read-only audit phase; missing CLIs or plan-gated forge APIs emit `SKIPPED` or `PLAN-GATED` (never silent `PASS`); live secret verification is OFF by default; matched secret values are never printed; public forge issues enforce a mandatory `SEC` redaction gate.
+- **Maturity-calibrated:** Supports 6 release targets (`poc-research`, `educational-template`, `alpha-hobby`, `beta-preview`, `oss-v1`, `production`) so small prototypes and research PoCs are not unfairly blocked by enterprise requirements.
+
+## Installing the Skill (End Users)
+
+### Via `skills` CLI (Recommended)
+
+```bash
+npx skills add dmbeta/can-i-ship
+```
+
+This installs the self-contained skill from [`skills/can-i-ship/`](skills/can-i-ship/) and records its pinned version in your project's `skills-lock.json`.
+
+### Manual Installation
+
+Clone this repository and copy or symlink `skills/can-i-ship/` into your agent's skills directory:
+
+- **Claude Code / Codex / Open-spec hosts:** `.agents/skills/can-i-ship` or `~/.agents/skills/can-i-ship`
+- **Cursor / GitHub Copilot / Gemini CLI:** Follow your host's `SKILL.md` discovery folder and point it at `skills/can-i-ship/`.
+
+> **Runtime requirements:** The skill's helper scripts (`probe_tools.py`, `render_report_skeleton.py`) require only **Python 3.10+ standard library** (zero third-party runtime packages). If Python is unavailable, `SKILL.md` includes a manual fallback path.
+
+## Developer Setup
+
+Clone the repository and install the pinned development toolchain:
+
+```bash
+# Option A: Using mise (recommended; also configures git hooks)
+mise install
+mise run validate
+mise run test
+
+# Option B: Using Python 3.10+ and uv directly
+python3 scripts/validate_repo.py
+uv run --with pytest pytest -v
+```
+
+### Repository Structure
+
+- [`skills/can-i-ship/`](skills/can-i-ship/) — The self-contained Agent Skill (`SKILL.md`, `scripts/`, `assets/`, `references/`).
+- [`schemas/`](schemas/) — JSON Schema (Draft 2020-12) contracts for `external-references.json`, `project-profile.json`, and `report-card.json`.
+- [`docs/templates/`](docs/templates/) — Contributor templates for adding new language, forge, stack, or category packs.
+- [`scripts/`](scripts/) — Repository validation (`validate_repo.py`) and weekly pinned-reference checker (`check_pinned_refs.py`).
+- [`tests/`](tests/) — Unit tests and fixture repositories.
+
+## Contributing
+
+Contributions—especially new language, forge, and stack/IaC packs—are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for templates, validation rules, and supply-chain pinning requirements.
+
+## AI Usage Disclosure
+
+- **Project level:** This repository was designed and authored with AI coding agent assistance under direct human architectural direction, review, and verification (aligned with [VisiData AI Contribution Levels](https://www.visidata.org/blog/2026/ai/) and [AI Disclosure Badges](https://github.com/dcondrey/ai-disclosure-badges/blob/main/docs/ai-assisted.md)).
+- **Contributor policy:** AI-assisted pull requests are welcome provided the contributor understands, tests, and takes responsibility for every change, discloses significant AI assistance in the PR template, and follows all validation and SHA-pinning rules.
+
+## Roadmap
+
+- **v0.1 (Current):** Core `can-i-ship` skill, zero-dependency discovery & report rendering scripts, 6-tier maturity calibration, commit-SHA incremental delta re-audits, all 9 category guides, starter language packs (Python, Go, Rust, JS/TS), forge packs (GitHub, GitLab, Gitea/Forgejo, generic Git), starter stack packs (Docker, Terraform/OpenTofu), SHA-pinned external references + weekly draft-PR updater, CI validation, and unit tests.
+- **v0.2+ (Planned):** Additional language packs (Java/Kotlin, C/C++, Swift, C#/.NET, Ruby, Elixir), additional stack/IaC packs (AWS SAM/CDK, Kubernetes/Helm, Pulumi, Serverless), vetting of additional upstream skill repositories, and an end-to-end eval harness against deliberately flawed fixture repositories.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

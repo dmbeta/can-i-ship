@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://can-i-ship.dev/schemas/project-profile.schema.json",
+  "title": "can-i-ship Project Profile (Phase 0 + Phase 1)",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "repoPath",
+    "gitState",
+    "languages",
+    "forge",
+    "stacks",
+    "hasUi",
+    "uiSurfaces",
+    "triggeredCategories",
+    "matchedPacks",
+    "toolAvailability",
+    "reportDirGitignored"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "repoPath": {
+      "type": "string",
+      "minLength": 1
+    },
+    "repoName": {
+      "type": "string"
+    },
+    "gitState": {
+      "type": "object",
+      "required": ["isGitRepo", "headSha", "worktreeDirty"],
+      "properties": {
+        "isGitRepo": { "type": "boolean" },
+        "headSha": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"] },
+        "worktreeDirty": { "type": "boolean" },
+        "remotes": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "priorAudit": {
+      "type": ["object", "null"],
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": ["local-json", "local-markdown", "forge-issue"]
+        },
+        "pathOrUrl": { "type": "string" },
+        "commitSha": { "type": ["string", "null"] },
+        "auditedAt": { "type": ["string", "null"] },
+        "maturityTier": { "type": ["string", "null"] },
+        "verdict": { "type": ["string", "null"] },
+        "commitsSinceLastAudit": { "type": ["integer", "null"] },
+        "changedFilesSinceLastAudit": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "daysSinceLastAudit": { "type": ["integer", "null"] }
+      }
+    },
+    "projectTypes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["library", "cli", "web-app", "api-service", "desktop-app", "mobile-app", "tui", "agent-skill", "other"]
+      }
+    },
+    "visibility": {
+      "type": ["string", "null"],
+      "enum": ["public-oss", "private-team", "personal-internal", null]
+    },
+    "maturityTier": {
+      "type": ["string", "null"],
+      "enum": [
+        "poc-research",
+        "educational-template",
+        "alpha-hobby",
+        "beta-preview",
+        "oss-v1",
+        "production",
+        null
+      ]
+    },
+    "auditMode": {
+      "type": "string",
+      "enum": ["full", "incremental"]
+    },
+    "outputTargets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["local", "forge-issue", "inline"]
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "forge": {
+      "type": "string",
+      "enum": ["github", "gitlab", "gitea-forgejo", "generic-git"]
+    },
+    "stacks": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "hasUi": {
+      "type": "boolean"
+    },
+    "uiSurfaces": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["web", "desktop", "mobile", "tui"]
+      }
+    },
+    "signals": {
+      "type": "object"
+    },
+    "triggeredCategories": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["SEC", "DEP", "GOV", "QUAL", "TEST", "DOCS", "INFRA", "A11Y", "REL"]
+      }
+    },
+    "matchedPacks": {
+      "type": "object",
+      "required": ["categories", "languages", "forge", "stacks"],
+      "properties": {
+        "categories": { "type": "array", "items": { "type": "string" } },
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "forge": { "type": "string" },
+        "stacks": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "aiDisclosure": {
+      "type": ["object", "null"],
+      "properties": {
+        "projectLevel": { "type": ["string", "null"] },
+        "contributorPolicy": { "type": ["string", "null"] },
+        "trailersDetected": { "type": "boolean" }
+      }
+    },
+    "executionPreferences": {
+      "type": "object",
+      "properties": {
+        "allowNetworkLookups": { "type": "boolean" },
+        "allowLiveSecretVerification": { "type": "boolean" },
+        "missingToolBehavior": {
+          "type": "string",
+          "enum": ["skip-and-report", "pause-for-install"]
+        }
+      }
+    },
+    "toolAvailability": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "required": ["installed"],
+          "properties": {
+            "installed": { "type": "boolean" },
+            "path": { "type": ["string", "null"] },
+            "version": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "reportDirGitignored": {
+      "type": "boolean"
+    }
+  }
+}

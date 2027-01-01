@@ -1,0 +1,94 @@
+{
+  "schemaVersion": "1.0.0",
+  "entries": [
+    {
+      "id": "trailofbits-skills",
+      "kind": "skill-repo",
+      "name": "Trail of Bits Agent Skills",
+      "url": "https://github.com/trailofbits/skills",
+      "defaultBranch": "main",
+      "pinnedSha": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "pinnedAt": "2026-12-31",
+      "lastReviewed": "2026-12-31",
+      "categories": ["SEC", "DEP", "QUAL", "TEST"],
+      "referencedPaths": [
+        "static-analysis",
+        "insecure-defaults",
+        "fp-check",
+        "rust-review",
+        "c-review",
+        "sharp-edges",
+        "supply-chain-risk-auditor",
+        "testing-handbook-skills",
+        "agentic-actions-auditor"
+      ],
+      "trustTier": "vetted-upstream",
+      "notes": "Security auditing, false-positive verification (fp-check), supply-chain risk, and testing skills from Trail of Bits."
+    },
+    {
+      "id": "trailofbits-skills-curated",
+      "kind": "skill-repo",
+      "name": "Trail of Bits Curated Skills Marketplace",
+      "url": "https://github.com/trailofbits/skills-curated",
+      "defaultBranch": "main",
+      "pinnedSha": "001c9433f91b507694e3c89c538c76204b7a47d4",
+      "pinnedAt": "2026-12-31",
+      "lastReviewed": "2026-12-31",
+      "categories": ["SEC", "GOV"],
+      "trustTier": "vetted-upstream",
+      "notes": "Vetted upstream marketplace reference for discovering community-audited skills safely."
+    },
+    {
+      "id": "addyosmani-agent-skills",
+      "kind": "skill-repo",
+      "name": "Addy Osmani Agent Skills",
+      "url": "https://github.com/addyosmani/agent-skills",
+      "defaultBranch": "main",
+      "pinnedSha": "abeb209c43eb9fff62ab078d48c16d8d11d6257c",
+      "pinnedAt": "2026-12-31",
+      "lastReviewed": "2026-12-31",
+      "categories": ["SEC", "QUAL", "INFRA", "A11Y", "REL"],
+      "referencedPaths": [
+        "accessibility-engineering",
+        "security-and-hardening",
+        "shipping-and-launch",
+        "observability-and-instrumentation",
+        "ci-cd-and-automation"
+      ],
+      "trustTier": "vetted-upstream",
+      "notes": "Accessibility, hardening, shipping, observability, CI/CD, and anti-rationalization persona patterns."
+    },
+    {
+      "id": "j178-prek",
+      "kind": "tool-repo",
+      "name": "prek Official Repository & In-Repo Skill",
+      "url": "https://github.com/j178/prek",
+      "defaultBranch": "main",
+      "pinnedSha": "762e22bdb64151993b39e4815d810a60a2c10dae",
+      "pinnedAt": "2026-12-31",
+      "lastReviewed": "2026-12-31",
+      "categories": ["QUAL"],
+      "referencedPaths": [
+        "skills/prek"
+      ],
+      "trustTier": "official-spec",
+      "notes": "Official prek git hook manager and its bundled in-repo agent skill (default hook recommendation when mise is not in use)."
+    },
+    {
+      "id": "dcondrey-ai-disclosure-badges",
+      "kind": "reference-doc",
+      "name": "AI Disclosure Badges",
+      "url": "https://github.com/dcondrey/ai-disclosure-badges",
+      "defaultBranch": "main",
+      "pinnedSha": "a9dc075db5a5a3843de6cfa575ef87d8e7aa5430",
+      "pinnedAt": "2026-12-31",
+      "lastReviewed": "2026-12-31",
+      "categories": ["GOV"],
+      "referencedPaths": [
+        "docs/ai-assisted.md"
+      ],
+      "trustTier": "community-reviewed",
+      "notes": "Standardized AI-assisted disclosure badges and documentation guidelines."
+    }
+  ]
+}

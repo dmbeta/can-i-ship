@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://can-i-ship.dev/schemas/external-references.schema.json",
+  "title": "can-i-ship Pinned External References Manifest",
+  "type": "object",
+  "required": ["schemaVersion", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "url",
+          "defaultBranch",
+          "pinnedSha",
+          "pinnedAt",
+          "lastReviewed",
+          "categories",
+          "trustTier"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["skill-repo", "standard-repo", "tool-repo", "reference-doc"]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://[^\\s]+$"
+          },
+          "defaultBranch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pinnedSha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "pinnedAt": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "lastReviewed": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "categories": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": ["SEC", "DEP", "GOV", "QUAL", "TEST", "DOCS", "INFRA", "A11Y", "REL"]
+            }
+          },
+          "referencedPaths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "trustTier": {
+            "type": "string",
+            "enum": ["vetted-upstream", "official-spec", "community-reviewed"]
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

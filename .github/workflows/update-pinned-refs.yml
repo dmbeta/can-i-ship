@@ -1,0 +1,52 @@
+name: Update Pinned External References
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-and-draft-pr:
+    name: Check upstream SHAs and open draft PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Check upstream commits and update pinnedSha
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/check_pinned_refs.py \
+            --manifest skills/can-i-ship/references/external-references.json \
+            --write \
+            --pr-body-out /tmp/pinned-refs-pr.md
+
+      - name: Validate updated manifest
+        run: python3 scripts/validate_repo.py
+
+      - name: Create or update draft Pull Request
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
+        with:
+          branch: chore/update-pinned-refs
+          delete-branch: true
+          draft: always-true
+          commit-message: "chore(refs): update pinned external reference SHAs"
+          title: "chore(refs): update pinned external references (security review required)"
+          body-path: /tmp/pinned-refs-pr.md
+          labels: |
+            dependencies
+            security-review

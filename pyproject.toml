@@ -1,0 +1,28 @@
+[project]
+name = "can-i-ship-dev"
+version = "0.1.0"
+description = "Development, validation, and test tooling for the can-i-ship Agent Skill."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+# Runtime skill scripts inside skills/can-i-ship/scripts/ intentionally have ZERO third-party dependencies.
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0,<10.0",
+    "ruff>=0.9,<1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["scripts", "skills/can-i-ship/scripts", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]

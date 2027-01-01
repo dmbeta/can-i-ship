@@ -1,0 +1,20 @@
+# Local audit outputs (never commit report cards or raw scanner scratch files)
+.can-i-ship/
+can-i-ship-report.md
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/

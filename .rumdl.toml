@@ -1,0 +1,10 @@
+[global]
+disable = ["MD013", "MD033", "MD036", "MD041"]
+exclude = [
+    ".can-i-ship/**",
+    "tests/fixtures/**",
+    ".venv/**",
+]
+
+[MD024]
+siblings-only = true

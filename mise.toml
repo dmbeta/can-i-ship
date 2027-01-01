@@ -1,0 +1,32 @@
+# Development toolchain, tasks, and built-in git hooks for can-i-ship.
+# Dogfoods the QUAL guide recommendation: use mise built-in hooks when mise is present.
+
+[tools]
+python = "3.12"
+ruff = "0.11"
+rumdl = "latest"
+actionlint = "1.7"
+zizmor = "1.5"
+lychee = "0.18"
+typos = "1.30"
+
+[tasks.validate]
+description = "Validate skill spec, schemas, cross-references, and pack contracts"
+run = "python3 scripts/validate_repo.py"
+
+[tasks.test]
+description = "Run unit tests"
+run = "uv run --frozen pytest -v"
+
+[tasks.lint]
+description = "Run Python, Markdown, workflow, and spell checks"
+run = """
+ruff check scripts skills/can-i-ship/scripts tests
+ruff format --check scripts skills/can-i-ship/scripts tests
+rumdl check .
+actionlint
+"""
+
+[tasks.pre-commit]
+description = "Fast local pre-commit check (install via `mise generate git-pre-commit --write --task=pre-commit`)"
+depends = ["validate", "lint"]
