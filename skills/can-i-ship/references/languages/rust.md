@@ -24,8 +24,9 @@
 
 ## Version Bounds & Lockfile Rules
 
-- **Libraries:** Specify compatible SemVer ranges in `Cargo.toml` (avoid `*` wildcards and overly rigid `=x.y.z` pins unless required). Declare `rust-version` (MSRV) explicitly.
+- **Libraries:** Specify compatible SemVer ranges in `Cargo.toml` (avoid `*` wildcards and overly rigid `=x.y.z` pins unless required). Declare `rust-version` (MSRV) explicitly and confirm it is actively supported.
 - **Applications / CLIs / Services:** Commit `Cargo.lock` and use `--locked` in CI and release builds (`cargo test --locked`, `cargo build --release --locked`).
+- **Deprecation / Maintenance Health:** `cargo-deny check advisories` and `cargo-audit` explicitly catch `RUSTSEC` **`unmaintained`** and **`yanked`** crate advisories; verify archived upstream status via `deps.dev` when network lookups are enabled.
 
 ## Min/Max Matrix Testing
 

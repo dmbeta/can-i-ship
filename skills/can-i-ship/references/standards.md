@@ -11,9 +11,12 @@
 
 ## Supply Chain, Governance & Licensing
 
-- **OpenSSF Scorecard:** <https://scorecard.dev/> — Automated repository security posture checks (Pinned-Dependencies, Branch-Protection, Vulnerabilities, Token-Permissions, etc.).
+- **OpenSSF Scorecard:** <https://scorecard.dev/> — Automated repository security posture checks (Pinned-Dependencies, Branch-Protection, Vulnerabilities, Token-Permissions, Maintained, etc.).
 - **OpenSSF Best Practices Badge:** <https://www.bestpractices.dev/> — Passing / Silver / Gold criteria for OSS projects.
 - **SLSA (Supply-chain Levels for Software Artifacts):** <https://slsa.dev/> — Build provenance and artifact integrity levels.
+- **endoflife.date:** <https://endoflife.date/> — Living End-of-Life (EOL) dates and free JSON API for runtimes, frameworks, databases, and container OS base images (`python`, `node`, `go`, `ubuntu`, `alpine`, etc.).
+- **Google deps.dev (Open Source Insights):** <https://deps.dev/> — Cross-ecosystem package metadata, dependency graphs, advisories, and OpenSSF Scorecard health/maintenance signals.
+- **Ecosyste.ms:** <https://ecosyste.ms/> — Open-source metadata index tracking registry deprecation flags and upstream archived repository status across package ecosystems.
 - **REUSE 3.x:** <https://reuse.software/spec/> — Standardized copyright and license metadata.
 - **Contributor Covenant:** <https://www.contributor-covenant.org/> — Community code of conduct standard.
 - **VisiData AI Contribution Levels (0–10):** <https://www.visidata.org/blog/2026/ai/> — Structured disclosure levels for AI-assisted codebases.

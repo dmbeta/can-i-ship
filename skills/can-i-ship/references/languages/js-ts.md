@@ -24,8 +24,9 @@
 
 ## Version Bounds & Lockfile Rules
 
-- **Libraries:** Use compatible caret/range constraints in `dependencies` and `peerDependencies`; avoid `*` / `latest` and avoid locking library dependencies to exact patch versions unnecessarily. Declare `engines` and `exports` cleanly.
+- **Libraries:** Use compatible caret/range constraints in `dependencies` and `peerDependencies`; avoid `*` / `latest` and avoid locking library dependencies to exact patch versions unnecessarily. Declare `engines` (verifying minimum Node.js versions against `endoflife.date` `api/node.json`) and `exports` cleanly.
 - **Applications / Services / Web Apps:** Commit a single lockfile matching the package manager (`packageManager` field in `package.json`) and enforce reproducible installs (`npm ci`, `pnpm install --frozen-lockfile`, `bun install --frozen-lockfile`) in CI and containers.
+- **Deprecation / Maintenance Health:** Inspect lockfile/registry `deprecated` fields (surfaced natively by `npm`/`pnpm`/`yarn`, Renovate `:dependencyDashboard`, and `deps.dev` / `ecosyste.ms`).
 
 ## Min/Max Matrix Testing
 

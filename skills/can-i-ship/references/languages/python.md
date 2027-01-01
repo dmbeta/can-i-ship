@@ -24,8 +24,9 @@
 
 ## Version Bounds & Lockfile Rules
 
-- **Libraries:** Declare compatible dependency ranges in `[project.dependencies]` (e.g., `httpx>=0.27,<1.0`). Flag bare unpinned names (e.g., `"pandas"`) and overly rigid exact pins (`"requests==2.32.3"`) in publishable library metadata. Declare `requires-python` accurately.
+- **Libraries:** Declare compatible dependency ranges in `[project.dependencies]` (e.g., `httpx>=0.27,<1.0`). Flag bare unpinned names (e.g., `"pandas"`) and overly rigid exact pins (`"requests==2.32.3"`) in publishable library metadata. Declare `requires-python` accurately and verify its lower bound is not End-of-Life via `endoflife.date` (`api/python.json`).
 - **Applications / Services:** Commit `uv.lock` / `poetry.lock` and enforce reproducible installs (`uv sync --frozen` or `poetry install --no-interaction --sync`) in CI and Dockerfiles.
+- **Deprecation / Maintenance Health:** When network lookups are enabled, check direct dependencies via `deps.dev` / PyPI JSON metadata for `Development Status :: 7 - Inactive` classifiers, yanked releases, or archived upstream repos.
 
 ## Min/Max Matrix Testing
 

@@ -25,7 +25,8 @@
 ## Version Bounds & Lockfile Rules
 
 - **Libraries & Applications:** Commit both `go.mod` and `go.sum`. Verify `go mod tidy -diff` produces no drift (unused or missing requirements) and `go mod verify` succeeds.
-- Keep the `go` directive in `go.mod` aligned with the minimum Go version actually supported and tested. Avoid `replace` directives pointing to local filesystem paths in releasable libraries.
+- Keep the `go` directive in `go.mod` aligned with an actively supported Go release (verify against `endoflife.date` `api/go.json`; Go supports the two most recent major releases) and avoid `replace` directives pointing to local filesystem paths in releasable libraries.
+- **Deprecation / Maintenance Health:** Flag direct modules marked with `// Deprecated:` notices (`go list -m -u -json all` / `pkg.go.dev`) or archived upstream repositories via `deps.dev`.
 
 ## Min/Max Matrix Testing
 

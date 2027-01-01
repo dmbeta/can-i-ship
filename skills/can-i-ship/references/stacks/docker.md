@@ -10,7 +10,8 @@
 1. **`hadolint`:** `hadolint -f json Dockerfile*` (Dockerfile best practices and shellcheck inside `RUN`).
 2. **`trivy config`:** `trivy config --format json .` (Dockerfile and Compose security misconfigurations).
 3. **`checkov`:** `checkov -d . --framework dockerfile -o json`.
-4. If built images are scanned locally (read-only): `trivy image --format json <image>`.
+4. If built images are scanned locally (read-only): `trivy image --exit-on-eol --format json <image>` (catches both CVEs and End-of-Service-Life/EOL OS base images such as unsupported Ubuntu, Debian, or Alpine tags).
+5. When `allowNetworkLookups == true`, cross-check `Dockerfile` `FROM` base image release cycles against `endoflife.date` (`ubuntu`, `debian`, `alpine`, `python`, `node`).
 
 - Emit `SKIPPED` if `hadolint`, `trivy`, or `checkov` are not installed.
 

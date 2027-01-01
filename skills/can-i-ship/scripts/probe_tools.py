@@ -49,6 +49,8 @@ TOOLS_BY_CATEGORY: dict[str, list[str]] = {
         "trivy",
         "syft",
         "scorecard",
+        "eol",
+        "eol-check",
         "pip-audit",
         "deptry",
         "pip-licenses",

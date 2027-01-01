@@ -48,6 +48,31 @@ def resolve_upstream_sha_github_api(
     return None
 
 
+def check_repo_archived(url: str) -> bool | None:
+    """Check whether a GitHub upstream repository is marked archived."""
+    match = GITHUB_URL_RE.match(url)
+    if not match:
+        return None
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    api_url = f"https://api.github.com/repos/{match.group(1)}/{match.group(2)}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "can-i-ship-ref-checker",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(api_url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+            archived = payload.get("archived")
+            if isinstance(archived, bool):
+                return archived
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+        return None
+    return None
+
+
 def resolve_upstream_sha_git(url: str, branch: str) -> str | None:
     """Resolve branch HEAD SHA via git ls-remote."""
     git_url = url if url.endswith(".git") else f"{url.rstrip('/')}.git"
@@ -90,12 +115,14 @@ def build_compare_url(url: str, old_sha: str, new_sha: str) -> str:
 def check_manifest(
     manifest: dict[str, Any],
     resolver: Callable[[str, str], str | None] = resolve_upstream_sha,
+    archive_checker: Callable[[str], bool | None] = check_repo_archived,
     today: str | None = None,
-) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
-    """Check all entries in manifest and return (updated_manifest, updates, lookup_errors)."""
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, str]], list[str]]:
+    """Check manifest entries and return (updated_manifest, updates, archived, lookup_errors)."""
     today_str = today or dt.datetime.now(dt.UTC).strftime("%Y-%m-%d")
     updated = json.loads(json.dumps(manifest))
     updates: list[dict[str, Any]] = []
+    archived_entries: list[dict[str, str]] = []
     lookup_errors: list[str] = []
 
     for entry in updated.get("entries") or []:
@@ -103,6 +130,10 @@ def check_manifest(
         url = entry["url"]
         branch = entry["defaultBranch"]
         old_sha = entry["pinnedSha"]
+
+        if archive_checker(url) is True:
+            archived_entries.append({"id": eid, "name": entry["name"], "url": url})
+
         latest = resolver(url, branch)
         if not latest:
             lookup_errors.append(f"Failed to resolve upstream HEAD for {eid} ({url} @ {branch})")
@@ -122,10 +153,14 @@ def check_manifest(
                     "compareUrl": build_compare_url(url, old_sha, latest),
                 }
             )
-    return updated, updates, lookup_errors
+    return updated, updates, archived_entries, lookup_errors
 
 
-def render_pr_body(updates: list[dict[str, Any]], lookup_errors: list[str]) -> str:
+def render_pr_body(
+    updates: list[dict[str, Any]],
+    lookup_errors: list[str],
+    archived_entries: list[dict[str, str]] | None = None,
+) -> str:
     """Render a draft PR description with compare URLs and supply-chain audit checklist."""
     lines = [
         "## Pinned External Reference Updates (Draft — Security Review Required)",
@@ -142,6 +177,13 @@ def render_pr_body(updates: list[dict[str, Any]], lookup_errors: list[str]) -> s
             f"`{u['newSha'][:10]}` | [Compare diff]({u['compareUrl']}) |"
         )
 
+    if archived_entries:
+        lines.extend(["", "### Archived Upstream Warnings", ""])
+        for item in archived_entries:
+            lines.append(
+                f"- **`{item['id']}`** ({item['name']}) at {item['url']} is marked **archived** upstream — evaluate replacing or removing this reference."
+            )
+
     if lookup_errors:
         lines.extend(["", "### Lookup Warnings", ""])
         for err in lookup_errors:
@@ -156,6 +198,7 @@ def render_pr_body(updates: list[dict[str, Any]], lookup_errors: list[str]) -> s
             "- [ ] Verified no prompt-injection instructions, malicious hooks, or unexpected scripts were introduced",
             "- [ ] Verified no credential-exfiltration or unintended write behaviors were added",
             "- [ ] Verified `referencedPaths` still exist upstream",
+            "- [ ] Reviewed any archived upstream warnings above",
             "- [ ] Updated `lastReviewed` in `external-references.json` for each audited entry",
             "- [ ] `python3 scripts/validate_repo.py` passes",
             "",
@@ -178,20 +221,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Exit non-zero if any pinned SHA is out of date",
+        help="Exit non-zero if any pinned SHA is out of date or upstream is archived",
     )
     parser.add_argument("--pr-body-out", default=None, help="Write Markdown PR body to this path")
     args = parser.parse_args(argv)
 
     manifest_path = Path(args.manifest)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    updated, updates, lookup_errors = check_manifest(manifest)
+    updated, updates, archived_entries, lookup_errors = check_manifest(manifest)
 
     for err in lookup_errors:
         print(f"Warning: {err}", file=sys.stderr)
 
+    for item in archived_entries:
+        print(
+            f"Warning: upstream repository for '{item['id']}' ({item['url']}) is ARCHIVED.",
+            file=sys.stderr,
+        )
+
     if not updates:
         print("All pinned external references are up to date.")
+        if archived_entries and args.check:
+            return 1
         return 1 if lookup_errors and not args.dry_run else 0
 
     print(f"Found {len(updates)} upstream update(s):")
@@ -202,7 +253,10 @@ def main(argv: list[str] | None = None) -> int:
         manifest_path.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
 
     if args.pr_body_out:
-        Path(args.pr_body_out).write_text(render_pr_body(updates, lookup_errors), encoding="utf-8")
+        Path(args.pr_body_out).write_text(
+            render_pr_body(updates, lookup_errors, archived_entries=archived_entries),
+            encoding="utf-8",
+        )
 
     if args.check:
         return 1
