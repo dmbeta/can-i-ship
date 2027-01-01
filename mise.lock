@@ -95,12 +95,6 @@ checksum_source = "mise-versions"
 url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409959491"
 
-[[tools."pipx:zizmor"]]
-version = "1.34.0"
-backend = "pipx:zizmor"
-specifiers = ["1.34"]
-uv = { path = ".mise/locks/pipx-zizmor/1.34.0", digest = "sha256:342501f82db80be3a5308b4a78f537ef87a15144fcdc620052eef398973c6919" }
-
 [[tools.python]]
 version = "3.12.16"
 backend = "core:python"
@@ -141,57 +135,10 @@ checksum = "sha256:51ce1061f62891598a63d3adefd55d4e6381ac82f2d2dbc7fe35251178983
 url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
 provenance = "github-attestations"
 
-[[tools.ruff]]
-version = "0.11.13"
-backend = "aqua:astral-sh/ruff"
-specifiers = ["0.11"]
-
-[tools.ruff."platforms.linux-arm64"]
-checksum = "sha256:551af2ebc439d8268dcaf871ea60ad035f688728d30943dcbb2bf775e105213e"
-checksum_source = "mise-versions"
-url = "https://github.com/astral-sh/ruff/releases/download/0.11.13/ruff-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/261348024"
-
-[tools.ruff."platforms.linux-arm64-musl"]
-checksum = "sha256:1ff8292d610302bc20791f6ab264de499b6d2fbf89030fef915908c564a78e82"
-checksum_source = "mise-versions"
-url = "https://github.com/astral-sh/ruff/releases/download/0.11.13/ruff-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/261348025"
-
-[tools.ruff."platforms.linux-x64"]
-checksum = "sha256:01aa32d29d00876b8d1429c617ed63a00b1fc81abfa4183bb05c9cb647fbc3d0"
-checksum_source = "mise-versions"
-url = "https://github.com/astral-sh/ruff/releases/download/0.11.13/ruff-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/261348069"
-
-[tools.ruff."platforms.linux-x64-musl"]
-checksum = "sha256:4540e8bc5b2af73c4b79e9e993724b044310eea4aa9003cf05ed4bdee6c25735"
-checksum_source = "mise-versions"
-url = "https://github.com/astral-sh/ruff/releases/download/0.11.13/ruff-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/261348074"
-
-[tools.ruff."platforms.macos-arm64"]
-checksum = "sha256:7d5e8feea7ee5c3962807996cad557e8a0c4d676c1cba6223bfb0e8b2ca07723"
-checksum_source = "mise-versions"
-url = "https://github.com/astral-sh/ruff/releases/download/0.11.13/ruff-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/261348019"
-
-[tools.ruff."platforms.macos-x64"]
-checksum = "sha256:8dcc61306472f75c07af6d0446060e26227d773cee319d21900ac3a1d7bc4955"
-checksum_source = "mise-versions"
-url = "https://github.com/astral-sh/ruff/releases/download/0.11.13/ruff-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/261348059"
-
-[tools.ruff."platforms.windows-x64"]
-checksum = "sha256:d77fb4ed36392337d334bf9bcef1c5d91ec221e96c53ae8aa147e922c71ddb64"
-checksum_source = "mise-versions"
-url = "https://github.com/astral-sh/ruff/releases/download/0.11.13/ruff-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/261348066"
-
 [[tools.rumdl]]
 version = "0.4.5"
 backend = "aqua:rvben/rumdl"
-specifiers = ["latest"]
+specifiers = ["0.4"]
 
 [tools.rumdl."platforms.linux-arm64"]
 checksum = "sha256:b43172ec282dbdde1c63099bcd4f98dfa16f8d3f06c4e0b3e68b6a00b8196d59"
@@ -278,7 +225,7 @@ url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/240397540
 [[tools.uv]]
 version = "0.14.0"
 backend = "aqua:astral-sh/uv"
-specifiers = ["latest"]
+specifiers = ["0.14"]
 
 [tools.uv."platforms.linux-arm64"]
 checksum = "sha256:8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef"
@@ -320,4 +267,51 @@ provenance = "github-attestations"
 checksum = "sha256:4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
 url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258082"
+provenance = "github-attestations"
+
+[[tools.zizmor]]
+version = "1.34.0"
+backend = "aqua:zizmorcore/zizmor"
+specifiers = ["1.34"]
+
+[tools.zizmor."platforms.linux-arm64"]
+checksum = "sha256:c150b694fae62a0e7f543dfac0ddb3d2662a2016d3948e5fb7c15ac28212f75f"
+url = "https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/zizmorcore/zizmor/releases/assets/966938636"
+provenance = "github-attestations"
+
+[tools.zizmor."platforms.linux-arm64-musl"]
+checksum = "sha256:c150b694fae62a0e7f543dfac0ddb3d2662a2016d3948e5fb7c15ac28212f75f"
+url = "https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/zizmorcore/zizmor/releases/assets/966938636"
+provenance = "github-attestations"
+
+[tools.zizmor."platforms.linux-x64"]
+checksum = "sha256:00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50"
+url = "https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/zizmorcore/zizmor/releases/assets/966938639"
+provenance = "github-attestations"
+
+[tools.zizmor."platforms.linux-x64-musl"]
+checksum = "sha256:00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50"
+url = "https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/zizmorcore/zizmor/releases/assets/966938639"
+provenance = "github-attestations"
+
+[tools.zizmor."platforms.macos-arm64"]
+checksum = "sha256:11900d0d5422481b8991367e94ae4951f351060948e3ba8cd5d7436c6bc8ae0d"
+url = "https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/zizmorcore/zizmor/releases/assets/966938646"
+provenance = "github-attestations"
+
+[tools.zizmor."platforms.macos-x64"]
+checksum = "sha256:ac98b6446bc3bf7d47f977414ffb2f4a61f870bfcd6dc264a859f96b958923e0"
+url = "https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/zizmorcore/zizmor/releases/assets/966938648"
+provenance = "github-attestations"
+
+[tools.zizmor."platforms.windows-x64"]
+checksum = "sha256:c80588cb3a9e2babd751f8eb0af2952b1e678b663ad35b0e75a67042514b76ba"
+url = "https://github.com/zizmorcore/zizmor/releases/download/v1.34.0/zizmor-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/zizmorcore/zizmor/releases/assets/966938651"
 provenance = "github-attestations"

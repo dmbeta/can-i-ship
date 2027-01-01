@@ -9,6 +9,8 @@ An open-source **Release-Readiness Evaluator** built on the [Agent Skills Open S
 
 `can-i-ship` is an agentic skill that evaluates whether your software project is ready to ship, grading across multiple axes including security, dependencies, governance, automation, testing, accessibility, and documentation. It discovers your project's shape, asks only what cannot be inferred, dispatches domain-scoped read-only audit agents (in parallel where supported, with a clean sequential fallback), and produces a **Release-Readiness Report Card** with deterministic finding IDs and commit-SHA anchoring for incremental re-audits.
 
+> **Pre-1.0 / Beta-Preview Status:** `can-i-ship` is currently `v0.1.0` (`beta-preview`). Report-card schemas, starter packs, and scoring weights may evolve before `v1.0.0`.
+>
 > **Not a PR or code-review skill:** `can-i-ship` evaluates *release-readiness posture*—not day-to-day code review. It does not check business-logic bugs, code correctness, architecture style, or feature completeness; use dedicated code-review workflows and tests for those.
 
 ## How It Works
@@ -60,20 +62,38 @@ Clone this repository and copy or symlink `skills/can-i-ship/` into your agent's
 
 > **Runtime requirements:** The skill's helper scripts (`probe_tools.py`, `render_report_skeleton.py`) require only the **Python 3.11+ standard library** (zero third-party runtime packages). If Python isn't available, `SKILL.md` includes a manual fallback path.
 
+### Quickstart / Usage
+
+Once installed, invoke the skill in your coding agent against any repository:
+
+```text
+Run the can-i-ship skill against this repository to check if we are ready to ship.
+```
+
+1. **Phase 0–1 (Discovery & Intake):** The agent runs read-only `probe_tools.py` to detect languages, forge, stacks, and installed CLIs, then asks only what could not be inferred (visibility, maturity tier, persistence target, network/tool preferences).
+2. **Phase 2–3 (Audit & Report Card):** Domain auditors run deterministic tools first, filter false positives against source code, and write a gitignored `.can-i-ship/report-card.md` (and `report-card.json`) anchored to the audited commit SHA.
+3. **Respond & Hand Off:** Reply in chat—or edit `*User Note:*` lines in `.can-i-ship/report-card.md`—with `fix`, `defer: <reason>`, `wontfix: <reason>`, or `context: <details>`, then ask your agent to implement only the approved `fix` items.
+
 ## Developer Setup
 
 Clone the repository and install the pinned development toolchain:
 
 ```bash
-# Option A: Using mise (recommended; also configures git hooks)
+# Option A: Using mise (recommended)
 mise install
+mise run setup-hooks  # install the mise-managed git pre-commit hook (also auto-wired by postinstall outside CI)
 mise run check        # full offline pre-PR suite (validate, typecheck, lint, test, smoke)
 mise run check-all    # also runs online external link checks (lychee)
 
 # Option B: Using Python 3.11+ and uv directly
 python3 scripts/validate_repo.py
-uv run --frozen pytest -v
+uv run --frozen pytest -v --cov=scripts --cov=skills/can-i-ship/scripts --cov-branch --cov-report=term-missing
 uv run --frozen pyrefly check
+uv run --frozen ruff check scripts skills/can-i-ship/scripts tests
+uv run --frozen ruff format --check scripts skills/can-i-ship/scripts tests
+python3 skills/can-i-ship/scripts/probe_tools.py --repo . --format summary
+# Plus workflow/markdown/spelling linters (install via mise or system package manager):
+actionlint && zizmor . && rumdl check . && typos
 ```
 
 ### Repository Structure

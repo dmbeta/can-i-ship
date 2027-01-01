@@ -2,13 +2,23 @@
 .can-i-ship/
 can-i-ship-report.md
 
+# Local secrets & private keys (never commit credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
 # mise local runtime state
-.mise/locks/
+.mise/locks/mise.local/
 
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
+.coverage
+.coverage.*
+htmlcov/
 .pytest_cache/
 .ruff_cache/
 .venv/

@@ -51,7 +51,10 @@ an individual is officially representing the community in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project maintainers through private repository contact channels.
+reported privately to the project maintainer (`@dmbeta`) via
+[GitHub's private reporting channel](https://github.com/dmbeta/can-i-ship/security/advisories/new)
+(labeled as a Code of Conduct report) or via the contact details listed on the
+maintainer's GitHub profile (<https://github.com/dmbeta>).
 All complaints will be reviewed and investigated promptly and fairly.
 
 ## Attribution

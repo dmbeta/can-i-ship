@@ -25,12 +25,15 @@ Run `mise run check` (or `mise run check-all` to include online link checks) fro
 
 ```bash
 python3 scripts/validate_repo.py
-uv run --frozen pytest -v
+uv run --frozen pytest -v --cov=scripts --cov=skills/can-i-ship/scripts --cov-branch --cov-report=term-missing
 uv run --frozen pyrefly check
+uv run --frozen ruff check scripts skills/can-i-ship/scripts tests
+uv run --frozen ruff format --check scripts skills/can-i-ship/scripts tests
+python3 skills/can-i-ship/scripts/probe_tools.py --repo . --format summary
 actionlint
-uvx ruff check scripts skills/can-i-ship/scripts tests
-uvx ruff format --check scripts skills/can-i-ship/scripts tests
-uvx rumdl check .
+zizmor .
+rumdl check .
+typos
 ```
 
 All commands must exit with code `0` before committing or opening a PR.

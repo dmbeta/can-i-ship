@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.parse
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict
@@ -245,15 +246,50 @@ ALWAYS_CATEGORIES: tuple[Category, ...] = (
 )
 
 
+SCP_USERPASS_RE = re.compile(r"^([^:@/\s]+):([^@/\s]+)@(.+)$")
+
+
+def sanitize_remote_url(url: str) -> str:
+    """Strip embedded credentials (user:pass@) from git remote URLs."""
+    stripped = url.strip()
+    if "://" in stripped:
+        parsed = urllib.parse.urlsplit(stripped)
+        if parsed.username is not None or parsed.password is not None:
+            host = parsed.hostname or ""
+            if ":" in host and not host.startswith("["):
+                host = f"[{host}]"
+            netloc = f"{host}:{parsed.port}" if parsed.port is not None else host
+            return urllib.parse.urlunsplit((parsed.scheme, netloc, parsed.path, "", ""))
+        return stripped
+    scp_match = SCP_USERPASS_RE.match(stripped)
+    if scp_match:
+        return f"{scp_match.group(1)}@{scp_match.group(3)}"
+    return stripped
+
+
 def run_git(repo: Path, args: list[str], timeout: float = 5.0) -> GitCommandResult:
-    """Run a read-only git command safely."""
+    """Run a read-only git command safely without invoking untrusted repo hooks or monitors."""
     try:
+        env = dict(os.environ)
+        env["GIT_TERMINAL_PROMPT"] = "0"
         proc = subprocess.run(
-            ["git", "-C", str(repo), *args],
+            [
+                "git",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "protocol.ext.allow=never",
+                "-C",
+                str(repo),
+                *args,
+            ],
             capture_output=True,
             text=True,
             timeout=timeout,
             check=False,
+            env=env,
         )
         return GitCommandResult(returncode=proc.returncode, stdout=proc.stdout.strip())
     except (OSError, subprocess.SubprocessError):
@@ -305,9 +341,11 @@ def detect_git_state(repo: Path) -> GitState:
         seen: set[str] = set()
         for line in rem_res.stdout.splitlines():
             parts = line.split()
-            if len(parts) >= 2 and parts[1] not in seen:
-                seen.add(parts[1])
-                remotes.append(parts[1])
+            if len(parts) >= 2:
+                sanitized = sanitize_remote_url(parts[1])
+                if sanitized not in seen:
+                    seen.add(sanitized)
+                    remotes.append(sanitized)
 
     return {
         "isGitRepo": True,

@@ -5,6 +5,10 @@ on:
     - cron: "0 9 * * 1"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -12,6 +16,7 @@ jobs:
   check-and-draft-pr:
     name: Check upstream SHAs and open draft PR
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
@@ -27,18 +32,26 @@ jobs:
           python-version: "3.12"
 
       - name: Check upstream commits and update pinnedSha
+        id: check-refs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          PR_BODY="${{ runner.temp }}/pinned-refs-pr.md"
           python3 scripts/check_pinned_refs.py \
             --manifest skills/can-i-ship/references/external-references.json \
             --write \
-            --pr-body-out /tmp/pinned-refs-pr.md
+            --pr-body-out "${PR_BODY}"
+          if [ -s "${PR_BODY}" ]; then
+            echo "has_updates=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has_updates=false" >> "${GITHUB_OUTPUT}"
+          fi
 
       - name: Validate updated manifest
         run: python3 scripts/validate_repo.py
 
       - name: Create or update draft Pull Request
+        if: steps.check-refs.outputs.has_updates == 'true'
         uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           branch: chore/update-pinned-refs
@@ -46,7 +59,7 @@ jobs:
           draft: always-true
           commit-message: "chore(refs): update pinned external reference SHAs"
           title: "chore(refs): update pinned external references (security review required)"
-          body-path: /tmp/pinned-refs-pr.md
+          body-path: ${{ runner.temp }}/pinned-refs-pr.md
           labels: |
             dependencies
             security-review

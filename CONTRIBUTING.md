@@ -47,15 +47,18 @@ Run the full validation suite before opening a PR:
 
 ```bash
 python3 scripts/validate_repo.py
-uv run --frozen pytest -v
+uv run --frozen pytest -v --cov=scripts --cov=skills/can-i-ship/scripts --cov-branch --cov-report=term-missing
 uv run --frozen pyrefly check
+uv run --frozen ruff check scripts skills/can-i-ship/scripts tests
+uv run --frozen ruff format --check scripts skills/can-i-ship/scripts tests
+python3 skills/can-i-ship/scripts/probe_tools.py --repo . --format summary
 actionlint
-uvx ruff check scripts skills/can-i-ship/scripts tests
-uvx ruff format --check scripts skills/can-i-ship/scripts tests
-uvx rumdl check .
+zizmor .
+rumdl check .
+typos
 ```
 
-If you use `mise`, run `mise run check` (full offline pre-PR suite) or `mise run check-all` (adds online link checks via `lychee`).
+If you use `mise`, run `mise install` (and `mise run setup-hooks` if needed to install the git pre-commit hook), then `mise run check` (full offline pre-PR suite) or `mise run check-all` (adds online link checks via `lychee`).
 
 ## AI-Assisted Contributions
 

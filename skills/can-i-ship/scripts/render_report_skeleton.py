@@ -190,15 +190,34 @@ NON_PENALIZING_DECISIONS: frozenset[str] = frozenset(
 
 # Defensive secret-redaction regexes (never let raw matched credentials hit disk/issues)
 SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\b(AKIA[0-9A-Z]{4})[0-9A-Z]{12}\b"), r"\1****[REDACTED]"),
-    (re.compile(r"\b(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{12,}\b"), r"\1****[REDACTED]"),
-    (re.compile(r"\b(sk-[A-Za-z0-9_-]{4})[A-Za-z0-9_-]{16,}\b"), r"\1****[REDACTED]"),
+    (re.compile(r"\b((?:AKIA|ASIA)[0-9A-Z]{4})[0-9A-Z]{12}\b"), r"\1****[REDACTED]"),
+    (
+        re.compile(r"\b(ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_]{12,}\b"),
+        r"\1****[REDACTED]",
+    ),
+    (re.compile(r"\b(glpat-)[A-Za-z0-9_-]{12,}\b"), r"\1****[REDACTED]"),
+    (re.compile(r"\b(AIza)[0-9A-Za-z_-]{35}\b"), r"\1****[REDACTED]"),
+    (
+        re.compile(r"\b(sk[-_](?:live_|test_)?[A-Za-z0-9_-]{4})[A-Za-z0-9_-]{14,}\b"),
+        r"\1****[REDACTED]",
+    ),
+    (re.compile(r"\b(pypi-)[A-Za-z0-9_-]{16,}\b"), r"\1****[REDACTED]"),
+    (re.compile(r"\b(npm_)[A-Za-z0-9]{16,}\b"), r"\1****[REDACTED]"),
     (re.compile(r"\b(xox[baprs]-[A-Za-z0-9]{4})[A-Za-z0-9-]{10,}\b"), r"\1****[REDACTED]"),
+    (re.compile(r"\b(Bearer\s+)[A-Za-z0-9._~+/=-]{16,}"), r"\1****[REDACTED]"),
+    (
+        re.compile(r"\b(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
+        r"\1.****[REDACTED]",
+    ),
     (
         re.compile(
             r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
         ),
         "[REDACTED PRIVATE KEY BLOCK]",
+    ),
+    (
+        re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
+        "[REDACTED PRIVATE KEY HEADER]",
     ),
 )
 
@@ -209,6 +228,17 @@ def redact_secrets(text: str) -> str:
     for pattern, repl in SECRET_PATTERNS:
         redacted = pattern.sub(repl, redacted)
     return redacted
+
+
+def redact_nested(value: Any) -> Any:
+    """Recursively redact secrets in nested JSON-compatible structures."""
+    if isinstance(value, str):
+        return redact_secrets(value)
+    if isinstance(value, list):
+        return [redact_nested(item) for item in value]
+    if isinstance(value, dict):
+        return {k: redact_nested(v) for k, v in value.items()}
+    return value
 
 
 def index_to_letters(idx: int) -> str:
@@ -265,7 +295,7 @@ def sanitize_finding(raw: Mapping[str, Any]) -> FindingDict:
     cleaned: FindingDict = {
         "category": cat,
         "group": group,
-        "ruleId": str(raw.get("ruleId") or "").strip(),
+        "ruleId": redact_secrets(str(raw.get("ruleId") or "").strip()),
         "severity": sev,
         "executionType": exec_type,
         "title": redact_secrets(str(raw["title"]).strip()),
@@ -324,7 +354,7 @@ def assign_ids_and_carry_over(
             ):
                 f["decision"] = prev_decision
                 prev_note = prev.get("userNote")
-                f["userNote"] = str(prev_note) if prev_note else prev_decision
+                f["userNote"] = redact_secrets(str(prev_note)) if prev_note else prev_decision
                 f["status"] = FindingStatus.CARRIED_OVER.value
             else:
                 f["status"] = FindingStatus.OPEN.value
@@ -691,7 +721,8 @@ def build_report(
 
     assigned = assign_ids_and_carry_over(raw_findings, previous_report)
     summary_res = compute_summaries_and_verdict(profile, category_payloads, assigned.findings)
-    git_state = profile.get("gitState") or {}
+    sanitized_profile: dict[str, Any] = redact_nested(profile)
+    git_state = sanitized_profile.get("gitState") or {}
     head_sha = git_state.get("headSha")
 
     return {
@@ -700,7 +731,7 @@ def build_report(
         "auditedCommitSha": head_sha if isinstance(head_sha, str) else None,
         "worktreeDirty": bool(git_state.get("worktreeDirty", False)),
         "previousAudit": assigned.previous_audit,
-        "projectProfile": profile,
+        "projectProfile": sanitized_profile,
         "overallVerdict": summary_res.verdict.value,
         "categorySummaries": summary_res.summaries,
         "findings": assigned.findings,

@@ -50,6 +50,6 @@ If neither `fj`/`gt`/`tea` nor an API token with repo-admin read scope is availa
 
 - **Hosted Docs & Release Notes:** Detect Codeberg Pages (`pages` branch or `.domains`) / Forgejo Pages publish workflows for `DOCS.4`, and Gitea/Forgejo Actions release workflows for `REL.2-3`.
 - **Opt-In `Readiness Report Card` Issue (Phase 0 lookup & Phase 3 persistence):**
-  - Phase 0 lookup (only if `allowNetworkLookups == true`): Query `GET /api/v1/repos/{owner}/{repo}/issues?state=open&q=Readiness+Report+Card` (or `fj issue list` / `tea issues list`), inspect the latest comment for `<!-- can-i-ship:meta {...} -->`, and extract `commitSha`.
+  - Phase 0 lookup (only if `allowNetworkLookups == true`): Query `GET /api/v1/repos/{owner}/{repo}/issues?state=open&q=Readiness+Report+Card` (or `fj issue list` / `tea issues list`). On public repositories, verify the comment author has repository collaborator/maintainer permissions (`GET /api/v1/repos/{owner}/{repo}/collaborators/{username}/permission`) before trusting a `<!-- can-i-ship:meta {...} -->` anchor or inline annotations.
   - Phase 3 persistence (only when user opted into Forge Issue):
     - **Mandatory Public-Repo `SEC` Redaction Gate:** If `private == false` and open `SEC` (or `BLOCKER`/`HIGH` `DEP`) findings exist, warn the user and require either local-only storage OR rendering with `render_report_skeleton.py --redact-public-sec` before creating/commenting on the issue via `fj`/`gt`/`tea` or `POST /api/v1/repos/{owner}/{repo}/issues/{index}/comments`.

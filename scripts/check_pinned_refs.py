@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -24,6 +25,22 @@ from typing import NotRequired, TypedDict
 
 GITHUB_URL_RE = re.compile(r"^https://github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$")
 HEX_40_RE = re.compile(r"^[0-9a-f]{40}$")
+SAFE_BRANCH_RE = re.compile(
+    r"^(?!/)(?!-)(?!.*\.\.)(?!.*//)(?!.*@\{)[A-Za-z0-9._/-]+(?<!/)(?<!\.lock)$"
+)
+
+
+def is_safe_branch(branch: str) -> bool:
+    """Validate branch name against safe git ref rules (no option flags, traversal, or query chars)."""
+    return bool(branch) and bool(SAFE_BRANCH_RE.fullmatch(branch))
+
+
+def is_safe_https_url(url: str) -> bool:
+    """Validate that an upstream repository URL is strictly https:// with no whitespace or leading '-'."""
+    if not url or url.startswith("-") or any(ch.isspace() for ch in url):
+        return False
+    parsed = urllib.parse.urlsplit(url)
+    return parsed.scheme == "https" and bool(parsed.netloc) and parsed.username is None
 
 
 class ManifestEntry(TypedDict):
@@ -76,7 +93,12 @@ def resolve_upstream_sha_github_api(
     owner: str, repo: str, branch: str, token: str | None
 ) -> str | None:
     """Resolve branch HEAD SHA via GitHub REST API."""
-    url = f"https://api.github.com/repos/{owner}/{repo}/commits/{branch}"
+    if not is_safe_branch(branch):
+        return None
+    owner_q = urllib.parse.quote(owner, safe="")
+    repo_q = urllib.parse.quote(repo, safe="")
+    branch_q = urllib.parse.quote(branch, safe="/")
+    url = f"https://api.github.com/repos/{owner_q}/{repo_q}/commits/{branch_q}"
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "can-i-ship-ref-checker",
@@ -122,14 +144,20 @@ def check_repo_archived(url: str) -> bool | None:
 
 def resolve_upstream_sha_git(url: str, branch: str) -> str | None:
     """Resolve branch HEAD SHA via git ls-remote."""
+    if not is_safe_https_url(url) or not is_safe_branch(branch):
+        return None
     git_url = url if url.endswith(".git") else f"{url.rstrip('/')}.git"
     try:
+        env = dict(os.environ)
+        env["GIT_ALLOW_PROTOCOL"] = "https"
+        env["GIT_TERMINAL_PROMPT"] = "0"
         proc = subprocess.run(
-            ["git", "ls-remote", git_url, f"refs/heads/{branch}"],
+            ["git", "ls-remote", "--", git_url, f"refs/heads/{branch}"],
             capture_output=True,
             text=True,
             timeout=15,
             check=False,
+            env=env,
         )
         if proc.returncode == 0 and proc.stdout.strip():
             sha = proc.stdout.strip().split()[0]
@@ -161,11 +189,13 @@ def build_compare_url(url: str, old_sha: str, new_sha: str) -> str:
 
 def check_manifest(
     manifest: ExternalReferencesManifest,
-    resolver: Callable[[str, str], str | None] = resolve_upstream_sha,
-    archive_checker: Callable[[str], bool | None] = check_repo_archived,
+    resolver: Callable[[str, str], str | None] | None = None,
+    archive_checker: Callable[[str], bool | None] | None = None,
     today: str | None = None,
 ) -> CheckResult:
     """Check manifest entries and return structured CheckResult."""
+    resolve_fn = resolver if resolver is not None else resolve_upstream_sha
+    archive_fn = archive_checker if archive_checker is not None else check_repo_archived
     today_str = today or dt.datetime.now(dt.UTC).strftime("%Y-%m-%d")
     updated: ExternalReferencesManifest = json.loads(json.dumps(manifest))
     updates: list[RefUpdate] = []
@@ -178,10 +208,10 @@ def check_manifest(
         branch = entry["defaultBranch"]
         old_sha = entry["pinnedSha"]
 
-        if archive_checker(url) is True:
+        if archive_fn(url) is True:
             archived_entries.append(ArchivedRef(id=eid, name=entry["name"], url=url))
 
-        latest = resolver(url, branch)
+        latest = resolve_fn(url, branch)
         if not latest:
             lookup_errors.append(f"Failed to resolve upstream HEAD for {eid} ({url} @ {branch})")
             continue

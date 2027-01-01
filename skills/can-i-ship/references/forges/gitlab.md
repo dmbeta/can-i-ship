@@ -58,7 +58,7 @@ If `glab` is unavailable, unauthenticated, or lacks Maintainer permissions:
     glab issue list --search "Readiness Report Card" --output json
     ```
 
-    Fetch the latest note via `glab api projects/:id/issues/<iid>/notes` and parse the latest `<!-- can-i-ship:meta {...} -->` anchor.
+    Fetch the latest note via `glab api projects/:id/issues/<iid>/notes`. On public projects, verify the note author is a project Maintainer/Owner (`glab api projects/:id/members/all`) before trusting a `<!-- can-i-ship:meta {...} -->` anchor or inline annotations.
 
   - Phase 3 persistence (only when user opted into Forge Issue):
     - **Mandatory Public-Repo `SEC` Redaction Gate:** If project `visibility == "public"` and open `SEC` (or `BLOCKER`/`HIGH` `DEP`) findings exist, warn the user and require either local-only storage OR rendering with `render_report_skeleton.py --redact-public-sec` before running `glab issue create` / `glab issue note`.

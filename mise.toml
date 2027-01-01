@@ -1,15 +1,24 @@
 # Development toolchain, tasks, and built-in git hooks for can-i-ship.
 # Dogfoods the QUAL guide recommendation: use mise built-in hooks when mise is present.
 
+[settings]
+lockfile = true
+
 [tools]
 python = "3.12"
-uv = "latest"
-ruff = "0.11"
-rumdl = "latest"
+uv = "0.14"
+rumdl = "0.4"
 actionlint = "1.7"
-"pipx:zizmor" = "1.34"
+zizmor = "1.34"
 lychee = "0.24"
 typos = "1.30"
+
+[hooks]
+postinstall = "if [ -d .git ] && [ -z \"${CI:-}\" ] && [ ! -f .git/hooks/pre-commit ]; then mise generate git-pre-commit --write --task=pre-commit; fi"
+
+[tasks.setup-hooks]
+description = "Install the mise-managed git pre-commit hook"
+run = "mise generate git-pre-commit --write --task=pre-commit"
 
 [tasks.validate]
 description = "Validate skill spec, schemas, cross-references, and pack contracts"
@@ -20,8 +29,8 @@ description = "Type-check Python scripts and tests with pyrefly"
 run = "uv run --frozen pyrefly check"
 
 [tasks.test]
-description = "Run unit tests"
-run = "uv run --frozen pytest -v"
+description = "Run unit tests with branch coverage"
+run = "uv run --frozen pytest -v --cov=scripts --cov=skills/can-i-ship/scripts --cov-branch --cov-report=term-missing"
 
 [tasks.smoke]
 description = "Run Phase 0 discovery probe against this repository"
@@ -30,8 +39,8 @@ run = "python3 skills/can-i-ship/scripts/probe_tools.py --repo . --format summar
 [tasks.lint]
 description = "Run Python, Markdown, workflow security, and spell checks"
 run = """
-ruff check scripts skills/can-i-ship/scripts tests
-ruff format --check scripts skills/can-i-ship/scripts tests
+uv run --frozen ruff check scripts skills/can-i-ship/scripts tests
+uv run --frozen ruff format --check scripts skills/can-i-ship/scripts tests
 rumdl check .
 actionlint
 zizmor .
@@ -43,7 +52,7 @@ description = "Check external links with lychee (requires network access)"
 run = "lychee --no-progress --accept 200,204,403,429 --exclude-path tests/fixtures --exclude-path .can-i-ship ."
 
 [tasks.pre-commit]
-description = "Fast local pre-commit check (install via `mise generate git-pre-commit --write --task=pre-commit`)"
+description = "Fast local pre-commit check (install via `mise run setup-hooks`)"
 depends = ["validate", "typecheck", "lint"]
 
 [tasks.check]

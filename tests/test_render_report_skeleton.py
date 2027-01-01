@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "skills" / "can-i-ship" / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -33,9 +35,42 @@ def _sample_profile(triggered: list[str] | None = None) -> dict:
     }
 
 
+@pytest.mark.parametrize(
+    ("secret", "expected_marker"),
+    [
+        ("AKIA" + "IOSFODNN7EXAMPLE", "AKIAIOSF****[REDACTED]"),
+        ("ASIA" + "IOSFODNN7EXAMPLE", "ASIAIOSF****[REDACTED]"),
+        ("ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2", "ghp_****[REDACTED]"),
+        ("ghr_" + "A1b2C3d4E5f6G7h8I9j0K1l2", "ghr_****[REDACTED]"),
+        ("glpat-" + "AbCdEfGhIjKlMnOpQrSt", "glpat-****[REDACTED]"),
+        ("AIza" + "SyD-0123456789abcdefABCDEF_01234567", "AIza****[REDACTED]"),
+        ("sk-" + "proj1234567890abcdefghijklmnop", "sk-proj****[REDACTED]"),
+        ("sk_live_" + "1234abcdefghijklmnopqrstuv", "sk_live_1234****[REDACTED]"),
+        ("pypi-" + "AgEIcHlwaS5vcmcCJDEyMzQ1Njc4OTA", "pypi-****[REDACTED]"),
+        ("npm_" + "AbCdEfGhIjKlMnOpQrStUvWx", "npm_****[REDACTED]"),
+        ("xoxb-" + "1234-567890123456-abcdef", "xoxb-1234****[REDACTED]"),
+        ("Bearer " + "AbCdEfGhIjKlMnOpQrStUvWxYz012345", "Bearer ****[REDACTED]"),
+        (
+            "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk",
+            "[REDACTED]",
+        ),
+        (
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAn\n-----END RSA PRIVATE KEY-----",
+            "[REDACTED PRIVATE KEY BLOCK]",
+        ),
+        ("-----BEGIN OPENSSH PRIVATE KEY-----", "[REDACTED PRIVATE KEY HEADER]"),
+    ],
+)
+def test_redact_secrets_all_patterns(secret: str, expected_marker: str) -> None:
+    redacted = renderer.redact_secrets(f"leaked value: {secret} here")
+    assert secret not in redacted
+    assert expected_marker in redacted
+
+
 def test_deterministic_ids_and_secret_redaction() -> None:
     profile = _sample_profile(["SEC", "DEP"])
     fake_token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2"
+    profile["gitState"]["remotes"] = [f"https://{fake_token}@github.com/org/repo.git"]
     payloads = {
         "SEC": {
             "category": "SEC",
@@ -43,7 +78,7 @@ def test_deterministic_ids_and_secret_redaction() -> None:
             "findings": [
                 {
                     "group": 1,
-                    "ruleId": "gitleaks/github-pat",
+                    "ruleId": f"gitleaks/{fake_token}",
                     "severity": "BLOCKER",
                     "executionType": "AUTO-FIXABLE",
                     "title": f"Leaked token {fake_token} in history",
@@ -64,6 +99,8 @@ def test_deterministic_ids_and_secret_redaction() -> None:
     assert finding["id"] == "SEC.1.a"
     assert fake_token not in finding["title"]
     assert fake_token not in finding["remediation"]
+    assert fake_token not in finding["ruleId"]
+    assert fake_token not in json.dumps(report["projectProfile"])
     assert "ghp_****[REDACTED]" in finding["title"]
 
     md = renderer.render_markdown(report, redact_public_sec=False)

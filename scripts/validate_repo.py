@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import sys
+import urllib.parse
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -96,6 +97,9 @@ SHA_PIN_RE = re.compile(r"^[^@]+@[0-9a-f]{40}$")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 HEX_40_RE = re.compile(r"^[0-9a-f]{40}$")
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
+SAFE_BRANCH_RE = re.compile(
+    r"^(?!/)(?!-)(?!.*\.\.)(?!.*//)(?!.*@\{)[A-Za-z0-9._/-]+(?<!/)(?<!\.lock)$"
+)
 
 
 def parse_frontmatter(text: str) -> ParsedFrontmatter:
@@ -230,8 +234,20 @@ def validate_external_references(skill_dir: Path, errors: list[str]) -> None:
             errors.append(f"Entry '{eid}' has invalid kind: {entry['kind']!r}")
         if not isinstance(entry["trustTier"], str) or entry["trustTier"] not in VALID_TRUST_TIERS:
             errors.append(f"Entry '{eid}' has invalid trustTier: {entry['trustTier']!r}")
-        if not isinstance(entry["url"], str) or not entry["url"].startswith("https://"):
+        url_val = entry["url"]
+        if not isinstance(url_val, str) or not url_val.startswith("https://"):
             errors.append(f"Entry '{eid}' url must use https://")
+        else:
+            parsed_url = urllib.parse.urlsplit(url_val)
+            if (
+                any(ch.isspace() for ch in url_val)
+                or not parsed_url.netloc
+                or parsed_url.username is not None
+            ):
+                errors.append(f"Entry '{eid}' url is malformed or contains credentials/whitespace")
+        branch_val = entry["defaultBranch"]
+        if not isinstance(branch_val, str) or not SAFE_BRANCH_RE.fullmatch(branch_val):
+            errors.append(f"Entry '{eid}' has invalid defaultBranch: {branch_val!r}")
         if not isinstance(entry["pinnedSha"], str) or not HEX_40_RE.fullmatch(entry["pinnedSha"]):
             errors.append(f"Entry '{eid}' pinnedSha must be a 40-char lowercase hex commit SHA")
         for date_field in ("pinnedAt", "lastReviewed"):
