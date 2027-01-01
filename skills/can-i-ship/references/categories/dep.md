@@ -33,6 +33,11 @@
 
 ## Verification & Anti-FP Checks
 
+- **Direct vs. transitive scoping (token & API discipline):**
+  - Always let **deterministic CLIs** (`osv-scanner`, `trivy`, `pip-audit`, `govulncheck`, `cargo-deny`, `npm audit`) scan the **full dependency graph (direct + transitive)**.
+  - Scope **manual, agentic, and API checks** (`deps.dev`, `ecosyste.ms`, registry metadata, archived-repo lookups, vendor lifecycle checks) strictly to **direct declared dependencies and top-level runtimes/layers only**.
+  - **Transitive drill-down exception:** Only investigate a transitive dependency manually when a deterministic scanner already flagged an open vulnerability, license conflict, or unmaintained advisory on it and you need to identify which direct dependency pulls it in and what version upgrades past it.
+- **Coupled upgrade constraints (runtime ↔ platform layer ↔ major library):** Before tagging a runtime or major-dependency upgrade as `AUTO-FIXABLE`, cross-check manifests, lockfiles, and infra configs (`Dockerfile`, Lambda runtimes/layers, Terraform/SAM, CI matrices) for linked blockers. If upgrading the runtime requires a parallel platform/layer upgrade or a breaking major-version bump of a direct dependency, classify the finding as **`NEEDS-DECISION`** (not `AUTO-FIXABLE`) and explicitly document the coupled upgrade chain in `*Remediation:*`.
 - Verify CVEs affect an actual reachable/runtime dependency (distinguish dev/build-only advisories from runtime exposure and adjust severity accordingly rather than silently dropping them).
 - **Mature vs. abandoned nuance:** Do not automatically penalize a small, feature-complete, stable library purely for low recent commit count. Reserve `HIGH`/`MEDIUM` findings for explicitly **archived** repositories, registry **deprecated** / **yanked** packages, `RUSTSEC` `unmaintained` advisories, or abandoned packages with open unpatched CVEs; flag ambiguous low-activity deps as `INFO` / `NEEDS-DECISION`.
 - **Intentional EOL runtime support:** If a library intentionally supports an EOL runtime for legacy downstream users (documented in README/policy), emit `NEEDS-DECISION` rather than `AUTO-FIXABLE`.

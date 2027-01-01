@@ -58,6 +58,9 @@ Files to Read:
    - Forge API `403`/`404` due to plan limits → emit `PLAN-GATED` with tier context and manual fallback instructions.
    - Human-only verification (e.g., screen reader) → emit `MANUAL-CHECK`.
 5. **Secret safety:** Never execute live credential verification unless `executionPreferences.allowLiveSecretVerification == true`. Redact all matched secret strings before returning JSON.
+6. **Bounded escalation for uncovered platforms & runtimes:** Do not perform open-ended web browsing or crawl transitive dependencies. When an auditor encounters a pinned platform, managed service, or runtime layer not covered by local CLIs or `endoflife.date` (e.g., an AWS Lambda layer ARN, Amazon Linux version, or managed DB engine):
+   - If `executionPreferences.allowNetworkLookups == true` and the host supports web search/fetch, allow **at most 1–2 targeted queries** against official vendor lifecycle docs for that specific component.
+   - Otherwise, never silently skip over it: emit a concise `NEEDS-DECISION` or `MANUAL-CHECK` finding naming the pinned version/ARN and asking the user to confirm support status or authorize a targeted lookup.
 
 ## Category Output Contract (`.can-i-ship/categories/<id>.json`)
 

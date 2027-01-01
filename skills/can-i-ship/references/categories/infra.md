@@ -34,6 +34,7 @@
 
 ## Verification & Anti-FP Checks
 
+- **Uncovered platform / managed runtime lifecycle checks:** Do not silently walk past pinned managed runtimes, cloud layers, or base OS versions not covered by local scanners or `endoflife.date` (e.g., AWS Lambda runtime/layer ARNs, Amazon Linux versions, managed DB engine versions, PaaS stacks). Follow the bounded escalation rule in `subagent-protocol.md` (1–2 targeted vendor lifecycle queries when `allowNetworkLookups == true`, otherwise emit `NEEDS-DECISION` / `MANUAL-CHECK` asking the user to confirm support status or authorize a lookup). Note any **coupled constraints** where a platform layer blocks upgrading the application runtime (or vice versa) and tag as `NEEDS-DECISION`.
 - Respect **separate infrastructure repositories**: if the user confirmed in Phase 1 that IaC lives in another repo, do not report missing in-repo IaC as a failure—only check that the README documents where infra lives and how deployments coordinate.
 - Verify `trivy config` / `checkov` findings against actual runtime context (e.g., local-dev-only `docker-compose.yml` vs. production manifests).
 - Avoid cloud-vendor lock-in: evaluate AWS, GCP, Azure, PaaS, self-hosted, and serverless neutrally.
