@@ -30,8 +30,25 @@
 
 1. **Official deterministic tools:**
    - Ecosystem release & signing tools: `cosign`, `goreleaser check`, `cargo-dist`, `release-plz`, `release-please`, `semantic-release`, `changesets`, `git-cliff`, `uv build`, plus matched **language packs** and **forge packs**.
+
    - Inspect `.github/workflows/*release*`, `.github/release.yml`, `.github/release-drafter.yml`, `cliff.toml`, `.goreleaser.yml`, `fastlane/`, and git tags (`git tag -l`).
-2. **Living standards:** SemVer 2.0.0, Keep a Changelog, Conventional Commits, SLSA, OpenSSF Scorecard (`Signed-Releases`, `Packaging`).
+
+   - **Optional CLI/desktop distribution parity (`REL.1`):** When `allowNetworkLookups == true` and auditing a published CLI or desktop app, optionally query Repology (≤ 1 req/sec, always passing a descriptive `User-Agent` identifying the skill, source repo URL, and that an AI agent is acting interactively on behalf of a user). Emit `SKIPPED` when offline or blocked; never use Repology to crawl library dependencies.
+
+     ```bash
+     UA='can-i-ship/0.1.0 (+https://github.com/dmbeta/can-i-ship; interactive AI release-readiness audit on behalf of user)'
+
+     # 1. Discover matching project slugs and descriptions (avoiding name collisions)
+     curl -fsSL -A "$UA" "https://repology.org/api/v1/projects/?search=<project-name>" \
+       | jq 'to_entries | map({slug: .key, summary: (first(.value[]?.summary | select(. != null)) // null)})'
+
+     # 2. Respect Repology's <= 1 req/sec limit, then fetch versions across package managers
+     sleep 1
+     curl -fsSL -A "$UA" "https://repology.org/api/v1/project/<verified-slug>" \
+       | jq 'map({repo, version, status})'
+     ```
+
+2. **Living standards:** SemVer 2.0.0, Keep a Changelog, Conventional Commits, SLSA, OpenSSF Scorecard (`Signed-Releases`, `Packaging`), Repology (optional for CLI/desktop channels).
 3. **Pinned external skills:** `addyosmani-agent-skills` (`shipping-and-launch`).
 4. **Qualitative / glue checks:** Verify version strings are single-sourced (or synced by automation), check whether release workflows trigger on tags/manual promotion cleanly, and confirm paid signing recommendations include realistic cost context (e.g., Apple Developer Program $99/yr, Windows EV/OV code-signing certs).
 
@@ -39,6 +56,7 @@
 
 - **Do not penalize intentional manual promotion:** Check if a `workflow_dispatch` or environment-approval gate promotes CI-built artifacts; treat that as automated build + intentional manual promotion (`PASS`).
 - Recognize forge-native release notes (`.github/release.yml` / GitLab release notes) and PR-title changelogs (`release-drafter`, `git-cliff`) as valid changelog automation—do not insist exclusively on Conventional Commits.
+- **Repology slug verification:** Repology slugs are not always 1:1 with repo names (e.g., `lychee` is `lychee-link-checker`). Always verify the matched project's upstream homepage/repository URL before reporting outdated-channel findings.
 - Confirm whether a library/CLI has pure-platform portability before recommending cross-compiled targets (e.g., CGO or native OS APIs may make `linux/arm64` non-trivial).
 
 ## Manual Checks

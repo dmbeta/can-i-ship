@@ -34,5 +34,6 @@
 - **Conventional Commits:** <https://www.conventionalcommits.org/> — Structured commit messages for automated releases.
 - **Diátaxis:** <https://diataxis.fr/> — Documentation architecture (tutorials, how-to guides, reference, explanation).
 - **Google SRE Production Readiness Review (PRR):** <https://sre.google/sre-book/evolving-sre-engagement-model/> — Operational readiness baseline for deployed services.
+- **Repology:** <https://repology.org/> — Cross-ecosystem package version tracker (`api/v1/project/<slug>`) for checking CLI/desktop distribution parity across OS package managers (Homebrew, Winget, Nixpkgs, Arch, Debian, Fedora, Flatpak, etc.). Requires a descriptive `User-Agent` with repo/contact URL and ≤ 1 request/sec.
 - **CIS Benchmarks:** <https://www.cisecurity.org/cis-benchmarks> — Infrastructure, container, and cloud hardening baselines.
 - **Agent Skills Open Specification:** <https://agentskills.io/specification> — Standard for portable `SKILL.md` agent skills.
