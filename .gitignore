@@ -1,0 +1,33 @@
+# Local audit outputs (never commit report cards or raw scanner scratch files)
+.can-i-ship/
+can-i-ship-report.md
+
+# Local secrets & private keys (never commit credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# mise local runtime state
+.mise/locks/mise.local/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/

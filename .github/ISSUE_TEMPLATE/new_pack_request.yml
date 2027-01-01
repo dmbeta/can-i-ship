@@ -1,0 +1,30 @@
+name: New Language, Forge, or Stack Pack
+description: Propose or contribute a new pluggable reference pack
+title: "[Pack]: "
+labels: ["enhancement", "pack"]
+body:
+  - type: dropdown
+    id: pack_type
+    attributes:
+      label: Pack type
+      options:
+        - Language pack (references/languages/)
+        - Forge pack (references/forges/)
+        - Stack / IaC pack (references/stacks/)
+        - Category improvement (references/categories/)
+    validations:
+      required: true
+  - type: input
+    id: pack_name
+    attributes:
+      label: Ecosystem / platform name
+      placeholder: e.g., Java/Kotlin, AWS SAM, Kubernetes/Helm
+    validations:
+      required: true
+  - type: textarea
+    id: tools_and_signals
+    attributes:
+      label: Detection signals & official deterministic tools
+      description: List manifest files, official linters/scanners/coverage/docs-from-code/release tools, and official standards.
+    validations:
+      required: true

@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    name: Validate skill, schemas, and tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Validate skill spec, manifest, links, and pack contracts
+        run: python3 scripts/validate_repo.py
+
+      - name: Run unit tests with coverage
+        run: uv run --frozen pytest -v --cov=scripts --cov=skills/can-i-ship/scripts --cov-branch --cov-report=term-missing
+
+      - name: Type-check Python scripts and tests with pyrefly
+        run: uv run --frozen pyrefly check
+
+      - name: Smoke test Phase 0 discovery probe on self
+        run: python3 skills/can-i-ship/scripts/probe_tools.py --repo . --format summary
+
+  lint-and-security:
+    name: Lint Python, workflows, spelling, and links
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up mise toolchain
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+
+      - name: Lint and format check Python
+        run: |
+          uv run --frozen ruff check scripts skills/can-i-ship/scripts tests
+          uv run --frozen ruff format --check scripts skills/can-i-ship/scripts tests
+
+      - name: Lint Markdown with rumdl
+        run: rumdl check .
+
+      - name: Lint GitHub Actions workflows
+        run: actionlint
+
+      - name: Security audit GitHub Actions workflows
+        run: zizmor .
+
+      - name: Spell check
+        run: typos
+
+      - name: Check external links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --verbose --no-progress --accept 200,204,403,429 --exclude-path tests/fixtures --exclude-path .can-i-ship .
+          fail: true

@@ -1,0 +1,28 @@
+[files]
+extend-exclude = [".git/", ".can-i-ship/", "tests/fixtures/"]
+
+[default.extend-words]
+zizmor = "zizmor"
+asvs = "asvs"
+pa11y = "pa11y"
+gitleaks = "gitleaks"
+trufflehog = "trufflehog"
+prek = "prek"
+deptry = "deptry"
+hadolint = "hadolint"
+forgejo = "forgejo"
+pkgsite = "pkgsite"
+mkdocstrings = "mkdocstrings"
+wontfix = "wontfix"
+sarif = "sarif"
+slsa = "slsa"
+openssf = "openssf"
+htmlcs = "htmlcs"
+cspell = "cspell"
+knip = "knip"
+tfvars = "tfvars"
+rumdl = "rumdl"
+ecosyste = "ecosyste"
+eosl = "eosl"
+pyrefly = "pyrefly"
+repology = "repology"

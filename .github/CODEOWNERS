@@ -1,0 +1,5 @@
+# Security-sensitive supply-chain and skill execution paths require maintainer review.
+/skills/can-i-ship/references/external-references.json @dmbeta
+/skills/can-i-ship/scripts/ @dmbeta
+/.github/workflows/ @dmbeta
+/scripts/ @dmbeta
